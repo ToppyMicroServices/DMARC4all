@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { copyPublicFiles } from '../scripts/build-site.mjs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+test('Cloudflare package contains the PWA shell and excludes development files', (t) => {
+	const config = JSON.parse(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'));
+	assert.equal(config.name, 'toppymicros-dmarc4all');
+	assert.equal(config.assets.directory, './dist');
+	const output = mkdtempSync(join(tmpdir(), 'dmarc4all-site-'));
+	t.after(() => rmSync(output, { recursive: true, force: true }));
+	copyPublicFiles(output);
+	const sw = readFileSync(join(output, 'sw.js'), 'utf8');
+	const paths = sw.match(/const PRECACHE_PATHS = \[([\s\S]*?)\];/)[1];
+	const files = new Set(['index.html', 'robots.txt', 'sitemap.xml', 'examples/rua-report.example.xml']);
+	for (const [, url] of paths.matchAll(/['"]\/([^'"]*)['"]/g)) {
+		files.add(url.split('?')[0] || 'index.html');
+	}
+	assert.ok(files.has('app.js') && files.has('offline.html'));
+	for (const file of files) {
+		assert.deepEqual(readFileSync(join(output, file)), readFileSync(join(root, file)), file);
+	}
+	for (const file of ['.git', '.github', '.beads', 'bin', 'node_modules', 'tests', 'scripts',
+		'CNAME', 'wrangler.jsonc', 'package.json', 'package-lock.json', 'playwright.config.js']) {
+		assert.equal(existsSync(join(output, file)), false, file);
+	}
+});
