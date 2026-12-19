@@ -48,6 +48,13 @@ test('the published mode requires successful, readable HTTPS and a valid matchin
 
 test('check DNSSEC evidence for MX and every TLSA owner including backup MX', async () => {
 	assert.equal(usableTlsa(tls), true);
+	const grouped = '3 1 1 ( ' + 'AB'.repeat(32) + ' )';
+	assert.equal(usableTlsa(grouped), true);
+	assert.equal(usableTlsa('3 1 1 (\n' + 'ab'.repeat(16) + '\n' + 'cd'.repeat(16) + '\n)'), true);
+	assert.equal(usableTlsa(grouped.slice(0, -1)), false);
+	assert.equal(usableTlsa(grouped.replace('AB', '')), false);
+	assert.equal(usableTlsa(grouped + ' extra'), false);
+	assert.equal((await daneState(dns, hosts, async () => ({ ...dns, Answer: [{ type: 52, data: grouped }] }))).state, 'validated');
 	assert.equal(usableTlsa('\\# 35 030101' + 'ab'.repeat(32)), true);
 	assert.equal(usableTlsa('1 1 1 ' + 'ab'.repeat(32)), false);
 	assert.equal(usableTlsa('3 1 1 ab'), false);

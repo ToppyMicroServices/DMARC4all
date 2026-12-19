@@ -127,6 +127,7 @@ export function createRenderer(deps) {
 	function localizeScoreChip(chip) {
 		const value = String(chip || '');
 		if (/^(SPF|DKIM|DMARC): unknown$/.test(value)) return value.split(':')[0] + ' · ' + t('transport.unknown');
+		if (/^SPF:\d+$/.test(value)) return 'SPF ' + value.slice(4) + '/100';
 		if (value === 'SPF: missing') return `SPF: ${statusText('missing')}`;
 		if (value === 'SPF: multiple') return 'SPF ×2+';
 		if (value === 'no all') return `all: ${statusText('missing')}`;

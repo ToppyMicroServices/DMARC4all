@@ -62,7 +62,7 @@
   "status.candidates": "候補 {n}",
   "status.estimated": "推定",
   "status.unknown": "不明",
-  "status.ok": "取得OK",
+  "status.ok": "確認済み",
   "status.unavailableUnknown": "未取得/不明",
   "mx.null.title": "MX：メールを受信しないドメイン（Null MX）",
   "mx.null.detail": "唯一のMXレコード「0 .」は、このドメインがメールを受信しないことを明示しています。",

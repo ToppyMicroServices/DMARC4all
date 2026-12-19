@@ -68,7 +68,10 @@ export async function stsState(response, records, hosts, fetchPolicy) {
 
 // Resolvers use either presentation format or RFC 3597 generic RDATA.
 export function usableTlsa(value) {
-	let data = String(value || '').trim();
+	// Cloudflare wraps the association data in DNS grouping parentheses.
+	// Accept a balanced pair around the hex only, also for multiline answers.
+	let data = String(value || '').trim()
+		.replace(/^([23]\s+[01]\s+[012]\s+)\(\s*([\da-f\s]+)\s*\)$/i, '$1$2');
 	const raw = /^\\?#\s+(\d+)\s+([\da-f\s]+)$/i.exec(data);
 	if (raw) {
 		const hex = raw[2].replace(/\s/g, '');
