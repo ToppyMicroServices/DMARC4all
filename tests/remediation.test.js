@@ -90,10 +90,10 @@ function createRunner(overrides = {}) {
 	return createDiagnosisRunner({
 		ENTERPRISE_MODE: overrides.enterpriseMode ?? true,
 		DKIM_SELECTOR_CANDIDATES: ['selector1', 'selector2', 'google'],
-		detailJaOr: (_ja, fallback) => fallback,
+		detailJaOr: (ja, fallback) => overrides.japanese ? ja : fallback,
 		dohQuery: overrides.dohQuery,
 		getActiveResolverLabel: () => 'Cloudflare',
-		isJa: () => false,
+		isJa: () => Boolean(overrides.japanese),
 		mkDetail: (state, reason, advice, options = {}) => ({ state, reason, advice, ...options }),
 		mkFinding: (level, title, detail, evidence) => JSON.stringify({ level, title, detail, evidence }),
 		mkFindingRich: (level, title, detail, evidence) => JSON.stringify({ level, title, detail, evidence, rich: true }),
@@ -667,4 +667,20 @@ test('worker mode is independent of other probes and stays off for enterprise, n
 	record = '';
 	assert.equal((await run(false)).mta_sts.state, 'missing');
 	assert.deepEqual(calls, [['/api/mta-sts', '{"domain":"example.org"}']]);
+});
+
+test('Japanese findings distinguish authentication results from receiver actions', async () => {
+	const replies = new Map([
+		['_dmarc.example.com|TXT', txtAnswer('v=DMARC1; p=quarantine; rua=mailto:postmaster@example.com')],
+		['example.com|TXT', txtAnswer('v=spf1 ip4:192.0.2.10 -all')]
+	]);
+	const runner = createRunner({
+		japanese: true,
+		dohQuery: async (name, type) => replies.get(`${name}|${type}`) || {}
+	});
+	const results = await withMockFetch(() => runner('example.com'));
+	const dmarc = results.dmarc.findings.map(JSON.parse).find(item => item.detail?.state === 'p=quarantine');
+	const spf = results.spf.findings.map(JSON.parse).find(item => item.detail?.state === '-all');
+	assert.match(dmarc.detail.reason, /不審なメールとして扱う方針.*実際の処理は受信側が決めます/);
+	assert.match(spf.detail.reason, /SPF判定は Fail.*拒否するかは受信側が決めます/);
 });
