@@ -69,7 +69,7 @@ test('mobile landing keeps tools and every language accessible', async ({ page }
 });
 
 test('landing switches every locale without duplicated headings or overflow', async ({ page }) => {
-	for (const width of [1280, 390]) {
+	for (const width of [1280, 390, 320]) {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto('/index.html?lang=en');
 		await page.locator('.advanced-options > summary').click();
@@ -83,6 +83,7 @@ test('landing switches every locale without duplicated headings or overflow', as
 				title: document.querySelector('.hero h1')?.textContent?.trim() || '',
 				formTitle: document.querySelector('.form-card h2')?.textContent?.trim() || '',
 				action: document.querySelector('#go-deep-btn')?.textContent?.trim() || '',
+				navOverflow: Math.max(...Array.from(document.querySelectorAll('.brand-tool-link'), link => link.scrollWidth - link.clientWidth)),
 				overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
 			}));
 
@@ -91,6 +92,7 @@ test('landing switches every locale without duplicated headings or overflow', as
 			expect(copy.title, `${lang} title at ${width}px`).not.toBe('');
 			expect(copy.formTitle, `${lang} form title at ${width}px`).not.toBe('');
 			expect(copy.action, `${lang} action at ${width}px`).not.toBe('');
+			expect(copy.navOverflow, lang + ' navigation at ' + width + 'px').toBeLessThanOrEqual(1);
 			expect(copy.overflow, `${lang} overflow at ${width}px`).toBeLessThanOrEqual(1);
 		}
 	}

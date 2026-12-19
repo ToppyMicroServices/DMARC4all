@@ -454,6 +454,9 @@ textarea::placeholder {
 }
 
 .brand-tool-link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   color: var(--muted);
   font-family: var(--mono);
   font-size: 0.72rem;
@@ -948,6 +951,17 @@ button:disabled:hover {
   margin-top: 2px;
 }
 
+#quick-check-form,
+#quick-check-form :is(details, .advanced-options-body, .form-option-group, .resolver-panel, .resolver-controls, .flex-label, .flex-label span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#quick-check-form :is(.advanced-options-body, .form-option-group, .resolver-controls) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#quick-check-form :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+#quick-check-form .flex-label input { flex-shrink: 0; }
+
 .form-option-group {
   display: grid;
   gap: 10px;
@@ -1059,6 +1073,7 @@ html[data-resolver-mode="auto"] #resolver-error {
 }
 
 .rua-code-block {
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   margin-top: 6px;
 }

@@ -187,6 +187,6 @@
   "transport.daneHint": "DNSSEC wird für MX und TLSA geprüft. Ein Abgleich mit dem Serverzertifikat erfolgt nicht.",
   "tools.header": "Header-Analyse",
   "tools.ruaAnalyzer": "DMARC-Bericht lesen",
-  "tools.authGraph": "Authentifizierungsgraph",
+  "tools.authGraph": "SPF/DKIM-Graph",
 };
 })();
