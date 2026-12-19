@@ -11,9 +11,9 @@
   <link rel="icon" type="image/png" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest?v=4">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="styles.css?v=22">
-  <link rel="stylesheet" href="assets/tlsrpt.css?v=22">
-  <script type="module" src="src/tlsrpt.js?v=22"></script>
+  <link rel="stylesheet" href="styles.css?v=23">
+  <link rel="stylesheet" href="assets/tlsrpt.css?v=23">
+  <script type="module" src="src/tlsrpt.js?v=23"></script>
 </head>
 <body>
   <div class="shell">
@@ -33,15 +33,15 @@
       <noscript>解析には JavaScript が必要です。</noscript>
       <section class="panel" aria-label="レポートの入力" data-tls-label="input">
         <div class="methods" role="group" aria-label="読み込み方法" data-tls-label="methods">
-          <button type="button" id="file-mode" aria-pressed="true" aria-controls="file-pane" data-tls="file">添付ファイル</button>
-          <button type="button" id="quote-mode" aria-pressed="false" aria-controls="quote-pane" data-tls="recoverTab">文字化けした本文から復元</button>
+          <button type="button" id="file-mode" data-on-ready disabled aria-pressed="true" aria-controls="file-pane" data-tls="file">添付ファイル</button>
+          <button type="button" id="quote-mode" data-on-ready disabled aria-pressed="false" aria-controls="quote-pane" data-tls="recoverTab">文字化けした本文から復元</button>
         </div>
         <div id="file-pane">
           <p data-tls="fileHint">添付の <strong>.json.gz</strong> は解凍不要です。iPhone では「ファイル」に保存してから選んでください。</p>
           <label class="drop" id="drop">
             <span class="pick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z M12 17v-6m-3 3 3-3 3 3"/></svg><span data-tls="select">ファイルを選ぶ</span></span>
             <span class="hint" aria-hidden="true" data-tls="drop">またはここにドロップ</span>
-            <input id="report-file" type="file" accept=".json,.gz,.gzip,application/json,application/gzip,application/x-gzip,application/tlsrpt+json,application/tlsrpt+gzip" aria-describedby="limits">
+            <input id="report-file" data-on-ready disabled type="file" accept=".json,.gz,.gzip,application/json,application/gzip,application/x-gzip,application/tlsrpt+json,application/tlsrpt+gzip" aria-describedby="limits">
           </label>
           <p class="hint" id="limits" data-tls="limits">gzip / JSON　最大 5 MiB（展開後 10 MiB）</p>
         </div>
@@ -64,8 +64,8 @@
           <button type="button" id="recover" data-tls="recover">復元して解析する</button>
         </div>
         <div class="actions">
-          <button type="button" id="sample" class="btn-secondary" data-tls="sample">サンプルで試す</button>
-          <button type="button" id="clear" class="btn-secondary" data-tls="clear">入力と結果を消去</button>
+          <button type="button" id="sample" data-on-ready disabled class="btn-secondary" data-tls="sample">サンプルで試す</button>
+          <button type="button" id="clear" data-on-ready disabled class="btn-secondary" data-tls="clear">入力と結果を消去</button>
         </div>
       </section>
       <p id="status" role="status" aria-live="polite" data-state="idle" tabindex="-1"></p>

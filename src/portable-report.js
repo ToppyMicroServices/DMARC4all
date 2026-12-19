@@ -17,9 +17,9 @@
 import {
 	analyzeDomain,
 	assessEnforcementReadiness as assessCoreEnforcementReadiness
-} from './authentication-core.js?v=22';
-import { classifyMailProfile, spfHasAllQualifier } from './diagnostics.js?v=22';
-import { sanitizePublicHttpsUrl } from './safe-html.js?v=22';
+} from './authentication-core.js?v=23';
+import { classifyMailProfile, spfHasAllQualifier } from './diagnostics.js?v=23';
+import { sanitizePublicHttpsUrl } from './safe-html.js?v=23';
 
 export const PORTABLE_REPORT_FORMAT = 'dmarc4all-diagnosis';
 export const PORTABLE_REPORT_SCHEMA_VERSION = '1.3.0';

@@ -1,9 +1,9 @@
-import { Gunzip, unzipSync } from './vendor/fflate.browser.js?v=22';
-import { assessEnforcementReadiness, readinessEvidenceFromDiagnosis } from './src/authentication-core.js?v=22';
-import { downloadJson } from './src/local-export.js?v=22';
-import { registerPwa } from './src/pwa.js?v=22';
-import { RUA_ANALYZER_MESSAGES } from './src/rua-analyzer-i18n.js?v=22';
-import { createToolI18n } from './src/tool-i18n.js?v=22';
+import { Gunzip, unzipSync } from './vendor/fflate.browser.js?v=23';
+import { assessEnforcementReadiness, readinessEvidenceFromDiagnosis } from './src/authentication-core.js?v=23';
+import { downloadJson } from './src/local-export.js?v=23';
+import { registerPwa } from './src/pwa.js?v=23';
+import { RUA_ANALYZER_MESSAGES } from './src/rua-analyzer-i18n.js?v=23';
+import { createToolI18n } from './src/tool-i18n.js?v=23';
 import {
 	MAX_RUA_FILES,
 	MAX_RUA_TOTAL_INPUT_BYTES,
@@ -11,7 +11,7 @@ import {
 	parseRuaInputs,
 	rankRuaFailureContributors,
 	summarizeRuaReports
-} from './src/rua-analysis.js?v=22';
+} from './src/rua-analysis.js?v=23';
 
 const form = document.getElementById('rua-analysis-form');
 const filesInput = document.getElementById('rua-analysis-files');

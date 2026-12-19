@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { resolveLanguage, SUPPORTED_LANGS } from './language.js?v=22';
-export { LANG_STORAGE_KEY, SUPPORTED_LANGS } from './language.js?v=22';
+import { resolveLanguage, SUPPORTED_LANGS } from './language.js?v=23';
+export { LANG_STORAGE_KEY, SUPPORTED_LANGS } from './language.js?v=23';
 
 export function createI18n(options = {}) {
 	const browserWindow = options.window || (typeof window !== 'undefined' ? window : globalThis.window);

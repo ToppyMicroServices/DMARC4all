@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-import { dom } from './dom.js?v=22';
-import { esc, sanitizeUrl, setSafeInnerHTML } from './safe-html.js?v=22';
-import { createDiagnosisRunner } from './diagnose.js?v=22';
-import { normalizeDohUrl, normalizeDomain, dkimLookupHints, runDnsblQuick } from './diagnostics.js?v=22';
-import { currentLanguage, mountLanguageMenu, syncLanguageLinks } from './language.js?v=22';
-import { createI18n } from './i18n.js?v=22';
-import { createRenderer } from './render.js?v=22';
+import { dom } from './dom.js?v=23';
+import { esc, sanitizeUrl, setSafeInnerHTML } from './safe-html.js?v=23';
+import { createDiagnosisRunner } from './diagnose.js?v=23';
+import { normalizeDohUrl, normalizeDomain, dkimLookupHints, runDnsblQuick } from './diagnostics.js?v=23';
+import { currentLanguage, mountLanguageMenu, syncLanguageLinks } from './language.js?v=23';
+import { createI18n } from './i18n.js?v=23';
+import { createRenderer } from './render.js?v=23';
 
 const {
 	form,
@@ -368,6 +368,7 @@ function ensureAlternateLinks() {
 }
 
 function updateSeo(lang) {
+	if (document.documentElement?.dataset?.searchPage) return;
 	const pageUrl = buildLocalizedUrl(lang);
 	const title = `${t('hero.title')} | DMARC4all`;
 	const description = t('hero.tagline');

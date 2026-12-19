@@ -1,4 +1,4 @@
-import { SUPPORTED_LANGS, currentLanguage, mountLanguageMenu, syncLanguageLinks } from './src/language.js?v=22';
+import { SUPPORTED_LANGS, currentLanguage, mountLanguageMenu, syncLanguageLinks } from './src/language.js?v=23';
 /*
  * Copyright 2026 ToppyMicroServices OÜ
  *
@@ -93,6 +93,7 @@ import { SUPPORTED_LANGS, currentLanguage, mountLanguageMenu, syncLanguageLinks 
   }
 
   function updateSeo() {
+    if (document.documentElement?.dataset?.searchPage) return;
     const title = `${t('meta.title')} | DMARC4all`;
     const description = t('meta.description');
     const pageUrl = localizedUrl(currentLang);

@@ -1,8 +1,8 @@
-import { currentLanguage, mountLanguageMenu } from './language.js?v=22';
-import { TLS_MESSAGES } from './tlsrpt-i18n.js?v=22';
-import { readReport, readBytes, ReportError } from './tlsrpt-analysis.js?v=22';
-import { readQuote, quoteMetadata } from './tlsrpt-recovery.js?v=22';
-import { registerPwa } from './pwa.js?v=22';
+import { currentLanguage, mountLanguageMenu } from './language.js?v=23';
+import { TLS_MESSAGES } from './tlsrpt-i18n.js?v=23';
+import { readReport, readBytes, ReportError } from './tlsrpt-analysis.js?v=23';
+import { readQuote, quoteMetadata } from './tlsrpt-recovery.js?v=23';
+import { registerPwa } from './pwa.js?v=23';
 
 const byId = id => document.getElementById(id);
 const file = byId('report-file');
@@ -229,4 +229,5 @@ byId('sample').addEventListener('click', () => run('sample', () => readBytes(new
 })))));
 applyLanguage(currentLanguage().lang);
 mountLanguageMenu(applyLanguage);
+for (const control of document.querySelectorAll('[data-on-ready]')) control.disabled = false;
 registerPwa();

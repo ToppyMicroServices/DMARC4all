@@ -40,7 +40,7 @@ test('public pages use the shared technical monitor design and brand asset', asy
 	for (const file of [...APP_PAGES, 'offline.html']) {
 		const html = await readText(file);
 		assert.match(html, /<meta name="theme-color" content="#0e1b32">/, `${file} must use the monitor theme color`);
-		assert.match(html, /styles\.css\?v=22/, `${file} must load the current design`);
+		assert.match(html, /styles\.css\?v=23/, `${file} must load the current design`);
 		assert.doesNotMatch(html, /styles\.css\?v=20/);
 	}
 
@@ -63,9 +63,9 @@ test('install metadata and offline cache use the monitor theme assets', async ()
 
 	assert.equal(manifest.background_color, '#0e1b32');
 	assert.equal(manifest.theme_color, '#0e1b32');
-	assert.match(serviceWorker, /const CACHE_VERSION = 'v35';/);
+	assert.match(serviceWorker, /const CACHE_VERSION = 'v36';/);
 	assert.match(serviceWorker, /'\/manifest\.webmanifest\?v=4'/);
-	assert.match(serviceWorker, /'\/styles\.css\?v=22'/);
+	assert.match(serviceWorker, /'\/styles\.css\?v=23'/);
 	assert.match(serviceWorker, /'\/assets\/toppy-logo\.png'/);
 	assert.deepEqual([...logo.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 });

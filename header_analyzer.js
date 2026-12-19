@@ -1,8 +1,8 @@
-import { MAX_MESSAGE_INPUT_BYTES, analyzeMessageInput } from './src/message-analysis.js?v=22';
-import { HEADER_ANALYZER_MESSAGES } from './src/header-analyzer-i18n.js?v=22';
-import { downloadJson } from './src/local-export.js?v=22';
-import { registerPwa } from './src/pwa.js?v=22';
-import { createToolI18n } from './src/tool-i18n.js?v=22';
+import { MAX_MESSAGE_INPUT_BYTES, analyzeMessageInput } from './src/message-analysis.js?v=23';
+import { HEADER_ANALYZER_MESSAGES } from './src/header-analyzer-i18n.js?v=23';
+import { downloadJson } from './src/local-export.js?v=23';
+import { registerPwa } from './src/pwa.js?v=23';
+import { createToolI18n } from './src/tool-i18n.js?v=23';
 
 const form = document.getElementById('header-analysis-form');
 const input = document.getElementById('header-analysis-input');

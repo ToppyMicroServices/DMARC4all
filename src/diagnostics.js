@@ -1,5 +1,5 @@
-import { dnsScore } from './dns-score.js?v=22';
-import { transportScore } from './transport.js?v=22';
+import { dnsScore } from './dns-score.js?v=23';
+import { transportScore } from './transport.js?v=23';
 /*
  * Copyright 2026 ToppyMicroServices OÜ
  *
@@ -16,7 +16,7 @@ import { transportScore } from './transport.js?v=22';
  * limitations under the License.
  */
 
-import { sanitizePublicHttpsUrl } from './safe-html.js?v=22';
+import { sanitizePublicHttpsUrl } from './safe-html.js?v=23';
 
 export async function probeHttps(host) {
 	const url = sanitizePublicHttpsUrl(`https://${host}/`);

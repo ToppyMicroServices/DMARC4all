@@ -1,7 +1,8 @@
 User-agent: *
 Allow: /
-Disallow: /index_enterprise.html
-Disallow: /rua_service_enterprise.html
-Disallow: /offline.html
+Disallow: /api/
+Disallow: /index_enterprise
+Disallow: /rua_service_enterprise
+Disallow: /offline
 
 Sitemap: https://dmarc4all.toppymicros.com/sitemap.xml
