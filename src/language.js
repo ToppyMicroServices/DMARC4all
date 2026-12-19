@@ -28,17 +28,74 @@ export function resolveLanguage({ query, saved, browser = globalThis.navigator, 
 	return { choice, lang: choice === 'auto' ? preferred || (supported.includes('en') ? 'en' : supported[0]) : choice };
 }
 
+export const PUBLIC_PAGES = [
+	'index', 'tlsrpt_analyzer', 'rua_analyzer', 'header_analyzer', 'authentication_graph',
+	'ai_usage', 'standards_privacy', 'dns_provider_guides', 'rua_service'
+];
+
+export function pagePath(page, code) {
+	const prefix = SUPPORTED_LANGS.includes(code) ? '/' + code : '';
+	return prefix + '/' + (page === 'index' ? '' : page);
+}
+
+// Keep language-specific links crawlable. Assets and downloads live at the root.
+export function localHref(raw, choice) {
+	if (!raw || /^(?:[a-z][a-z0-9+.-]*:|\/\/|[?#])/i.test(raw)) return raw;
+	const [, path, suffix] = raw.match(/^([^?#]*)(.*)$/);
+	const pieces = path.replace(/^\.?\//, '').split('/');
+	if (pieces.length > 1 && SUPPORTED_LANGS.includes(pieces[0])) pieces.shift();
+	const file = pieces.join('/');
+	const page = file.replace(/\.html$/, '') || 'index';
+	if (PUBLIC_PAGES.includes(page)) return pagePath(page, choice) + suffix;
+	if (file === 'llms.txt') return pagePath(file, choice) + suffix;
+	return '/' + file + suffix;
+}
+
+function publishedPage() {
+	return globalThis.document?.documentElement?.dataset?.searchPage;
+}
+
+function updatePublishedPage(choice, lang) {
+	const page = publishedPage();
+	const data = JSON.parse(document.getElementById('page-languages').textContent)[lang];
+	const canonical = document.querySelector('link[rel="canonical"]');
+	const url = new URL(pagePath(page, choice), canonical.href).href;
+	canonical.href = url;
+	document.querySelector('link[rel="help"]').href = new URL(pagePath('llms.txt', choice), url).href;
+	document.title = data.title;
+	for (const meta of document.querySelectorAll('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]')) meta.content = data.description;
+	for (const meta of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]')) meta.content = data.title;
+	document.querySelector('meta[property="og:url"]').content = url;
+	const schema = document.getElementById('page-schema');
+	schema.textContent = JSON.stringify({ ...JSON.parse(schema.textContent), name: data.title, description: data.description, url, inLanguage: lang });
+	for (const item of document.querySelectorAll('[data-explainer]')) item.textContent = data[item.dataset.explainer];
+}
+
 export function currentLanguage(supported) {
 	let saved = '';
 	try { saved = localStorage.getItem(LANG_STORAGE_KEY); } catch { /* Optional preference. */ }
-	const query = new URLSearchParams(location.search).get('lang');
+	const segment = publishedPage() && location.pathname?.split('/')[1];
+	const query = new URLSearchParams(location.search).get('lang') || (SUPPORTED_LANGS.includes(segment) ? segment : '');
 	return resolveLanguage({ query, saved, supported });
 }
 
 export function syncLanguageLinks() {
-	const { choice } = currentLanguage();
+	const { choice, lang } = currentLanguage();
+	if (publishedPage()) updatePublishedPage(choice, lang);
 	for (const anchor of document.querySelectorAll('a[href]')) {
 		const raw = anchor.getAttribute('href');
+		if (publishedPage()) {
+			let path = localHref(raw, choice);
+			if (path === pagePath('llms.txt', choice)) {
+				const label = anchor.querySelector('span');
+				if (label) label.textContent = path;
+			}
+			// An explicit Auto query can override a saved language without clearing it.
+			if (choice === 'auto' && new URLSearchParams(location.search).get('lang') === 'auto'
+				&& PUBLIC_PAGES.some(page => pagePath(page, choice) === path)) path += '?lang=auto';
+			if (path !== raw) anchor.setAttribute('href', path);
+			continue;
+		}
 		if (!raw || !/^(?:\.\/)?[\w-]+\.html(?:[?#]|$)/.test(raw)) continue;
 		const url = new URL(raw, location.href);
 		if (choice === 'auto' && new URLSearchParams(location.search).get('lang') !== 'auto') url.searchParams.delete('lang');
@@ -73,7 +130,11 @@ export function mountLanguageMenu(apply) {
 			if (choice === 'auto') localStorage.removeItem(LANG_STORAGE_KEY);
 			else localStorage.setItem(LANG_STORAGE_KEY, choice);
 		} catch { persisted = false; }
-		if (choice === 'auto' && persisted) url.searchParams.delete('lang');
+		if (publishedPage()) {
+			url.pathname = pagePath(publishedPage(), choice);
+			url.searchParams.delete('lang');
+			if (choice === 'auto' && !persisted) url.searchParams.set('lang', 'auto');
+		} else if (choice === 'auto' && persisted) url.searchParams.delete('lang');
 		else url.searchParams.set('lang', choice);
 		if (!apply) {
 			location.assign(url.href);

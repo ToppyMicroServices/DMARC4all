@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
+import { PUBLIC_PAGES } from '../src/language.js';
 import { copyPublicFiles } from '../scripts/build-site.mjs';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,6 +26,11 @@ test('Cloudflare package contains the PWA shell and excludes development files',
 	}
 	assert.ok(files.has('app.js') && files.has('offline.html'));
 	for (const file of files) {
+		if (PUBLIC_PAGES.some(page => file === page + '.html')) {
+			const html = readFileSync(join(output, file), 'utf8');
+			assert.ok(html.includes('data-search-page="' + file.slice(0, -5) + '"'), file);
+			continue;
+		}
 		assert.deepEqual(readFileSync(join(output, file)), readFileSync(join(root, file)), file);
 	}
 	for (const file of ['.git', '.github', '.beads', 'bin', 'node_modules', 'tests', 'scripts', 'worker',

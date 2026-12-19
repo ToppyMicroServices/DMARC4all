@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { registerPwa } from './src/pwa.js?v=22';
-import './src/core.js?v=22';
+import { registerPwa } from './src/pwa.js?v=23';
+import './src/core.js?v=23';
 
 registerPwa();

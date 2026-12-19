@@ -1,12 +1,12 @@
 # DMARC4all
 
-[Check a domain](https://dmarc4all.toppymicros.com/) · [Read a TLS report](https://dmarc4all.toppymicros.com/tlsrpt_analyzer) · [Read a DMARC report](https://dmarc4all.toppymicros.com/rua_analyzer) · [日本語で診断](https://dmarc4all.toppymicros.com/?lang=ja)
+[Check a domain](https://dmarc4all.toppymicros.com/) · [Read a TLS report](https://dmarc4all.toppymicros.com/tlsrpt_analyzer) · [Read a DMARC report](https://dmarc4all.toppymicros.com/rua_analyzer) · [日本語で診断](https://dmarc4all.toppymicros.com/ja/)
 
 DMARC4all checks public DNS for email authentication and transport settings. Enter a domain to see the records, the reasons behind the score and suggested next steps. You can also open mail headers and aggregate reports locally in the browser. The report readers work without running a DNS check.
 
 The public site checks DNS and automatically retrieves MTA-STS via a same-origin Cloudflare Worker when a valid TXT signal is present. Turn off **Check MTA-STS automatically** for DNS alone. Other website, BIMI and registration checks remain off by default. The enterprise entry point uses DNS only.
 
-The interface uses the first supported browser language, falling back to English. Choose a language from the globe menu to save a preference, or choose **Auto** to clear it. A link such as [the Japanese TLS reader](https://dmarc4all.toppymicros.com/tlsrpt_analyzer?lang=ja) overrides that preference for the visit. Fourteen languages are available.
+The interface uses the first supported browser language, falling back to English. Choose a language from the globe menu to save a preference, or choose **Auto** to clear it. A link such as [the Japanese TLS reader](https://dmarc4all.toppymicros.com/ja/tlsrpt_analyzer) overrides that preference for the visit. Fourteen languages are available.
 
 ## Releases and deployment
 
@@ -72,7 +72,7 @@ npm run verify:score
 
 Open a JSON or gzip report directly in the [reader](https://dmarc4all.toppymicros.com/tlsrpt_analyzer). The size limit is 5 MiB on input and 10 MiB after decompression. Counts describe connections across a reporting period. They cannot confirm delivery or encryption for a specific email.
 
-[日本語の TLS-RPT 解析画面](https://dmarc4all.toppymicros.com/tlsrpt_analyzer?lang=ja)で、元のメールに添付された .json.gz または .json を選びます。ファイルはブラウザ内で処理します（入力 5 MiB、展開後 10 MiB）。集計は接続単位です。個別のメールの配送結果は分かりません。
+[日本語の TLS-RPT 解析画面](https://dmarc4all.toppymicros.com/ja/tlsrpt_analyzer)で、元のメールに添付された .json.gz または .json を選びます。ファイルはブラウザ内で処理します（入力 5 MiB、展開後 10 MiB）。集計は接続単位です。個別のメールの配送結果は分かりません。
 
 返信や転送で gzip が文字化けした場合は「文字化けした本文から復元」に件名と引用部分だけを貼ります。集計日は Report-ID の UTC 日付です。次回からは元のファイルをそのまま添付してください。
 
@@ -101,7 +101,16 @@ If a forwarded message contains garbled text, use the original attachment whenev
 - IETF DMARC watch: track DMARCbis, DMARC Aggregate Reporting, and DMARC Failure Reporting; separate standards guidance from provider-specific behavior when they differ.
 - Treat the result as an implementation aid. It cannot certify how any sender or receiver handles a particular message.
 
+## Language-specific links
+
+The [public homepage](https://dmarc4all.toppymicros.com/) follows the browser language or a saved choice. Share a link such as [日本語](https://dmarc4all.toppymicros.com/ja/) or [Español](https://dmarc4all.toppymicros.com/es/tlsrpt_analyzer) to open that language directly. Select Auto to return to the browser preference. Older `?lang=` links still work.
+
+`npm run build` writes nine public pages per language, a [sitemap](https://dmarc4all.toppymicros.com/sitemap.xml) and localized reading guides. Each page includes its headings, instructions and links in the initial HTML. Running a check or opening a local file requires JavaScript. Keep the [language list](src/language.js), interface catalogs and [page summaries](scripts/discovery-copy.mjs) in sync. To refresh the checked-in sitemap after a route change, copy `dist/sitemap.xml` to `sitemap.xml` after building.
+
 ## AI and machine access
+
+- [English tool guide](https://dmarc4all.toppymicros.com/en/llms.txt) · [日本語のツール一覧](https://dmarc4all.toppymicros.com/ja/llms.txt)
+- [Worker diagnosis schema 1.4.0](https://dmarc4all.toppymicros.com/schemas/diagnosis-result-1.4.0.schema.json)
 
 - Curated LLM index: https://dmarc4all.toppymicros.com/llms.txt
 - Detailed machine context: https://dmarc4all.toppymicros.com/llms-full.txt

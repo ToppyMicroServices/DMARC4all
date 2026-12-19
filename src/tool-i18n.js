@@ -1,4 +1,4 @@
-import { currentLanguage, mountLanguageMenu } from './language.js?v=22';
+import { currentLanguage, mountLanguageMenu } from './language.js?v=23';
 
 export function createToolI18n(messages) {
 	const { lang: language } = currentLanguage(Object.keys(messages));
@@ -11,7 +11,7 @@ export function createToolI18n(messages) {
 	for (const node of document.querySelectorAll('[data-tool-i18n]')) node.textContent = t(node.getAttribute('data-tool-i18n'));
 	for (const node of document.querySelectorAll('[data-tool-i18n-aria-label]')) node.setAttribute('aria-label', t(node.getAttribute('data-tool-i18n-aria-label')));
 	const canonical = typeof document.querySelector === 'function' ? document.querySelector('link[rel="canonical"]') : null;
-	if (canonical && document.head && typeof document.createElement === 'function') {
+	if (!document.documentElement?.dataset?.searchPage && canonical && document.head && typeof document.createElement === 'function') {
 		const base = new URL(canonical.dataset.baseHref || canonical.getAttribute('href') || location.href, location.href);
 		base.search = '';
 		base.hash = '';

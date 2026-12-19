@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { assessEnforcementReadiness, buildPortableReport } from './portable-report.js?v=22';
-import { isExplicitNoMailProfile } from './diagnostics.js?v=22';
+import { assessEnforcementReadiness, buildPortableReport } from './portable-report.js?v=23';
+import { isExplicitNoMailProfile } from './diagnostics.js?v=23';
 
-import { scoreLabels } from './score-labels.js?v=22';
-import { scoreSnapshot, readEarlierScore } from './score-history.js?v=22';
+import { scoreLabels } from './score-labels.js?v=23';
+import { scoreSnapshot, readEarlierScore } from './score-history.js?v=23';
 
 export function createRenderer(deps) {
 	const {

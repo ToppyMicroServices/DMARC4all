@@ -1,5 +1,5 @@
-import { isDkimRecord, txtIssue } from './dns-score.js?v=22';
-import { fetchWorkerPolicy, publicPolicyDomain, validMxRecord, mxNames, daneState, stsState, policyMode } from './transport.js?v=22';
+import { isDkimRecord, txtIssue } from './dns-score.js?v=23';
+import { fetchWorkerPolicy, publicPolicyDomain, validMxRecord, mxNames, daneState, stsState, policyMode } from './transport.js?v=23';
 /*
  * Copyright 2026 ToppyMicroServices OÜ
  *
@@ -55,9 +55,9 @@ import {
 	spfEstimateLookupRisk,
 	spfHasAllQualifier,
 	spfIsIpOnly
-} from './diagnostics.js?v=22';
-import { analyzeDomain, buildDmarcTreeWalk } from './authentication-core.js?v=22';
-import { esc, sanitizePublicHttpsUrl } from './safe-html.js?v=22';
+} from './diagnostics.js?v=23';
+import { analyzeDomain, buildDmarcTreeWalk } from './authentication-core.js?v=23';
+import { esc, sanitizePublicHttpsUrl } from './safe-html.js?v=23';
 
 export function createDiagnosisRunner(deps) {
 	const {

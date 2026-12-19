@@ -187,7 +187,7 @@ export function registerPwa() {
 	if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
 
 	window.addEventListener('load', () => {
-		navigator.serviceWorker.register('./sw.js').then((registration) => {
+		navigator.serviceWorker.register(document.documentElement?.dataset?.searchPage ? '/sw.js' : './sw.js').then((registration) => {
 			watchForWaitingWorker(registration);
 		}).catch((error) => {
 			console.warn('[pwa] service worker registration failed:', error);

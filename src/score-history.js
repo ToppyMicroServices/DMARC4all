@@ -1,5 +1,5 @@
 // Version the scoring rules independently of the portable diagnosis schema.
-import { classifyMailProfile, classifyMxRecords } from './diagnostics.js?v=22';
+import { classifyMailProfile, classifyMxRecords } from './diagnostics.js?v=23';
 
 const format = 'dmarc4all-score';
 const version = '1.0.0';

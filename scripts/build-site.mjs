@@ -1,3 +1,4 @@
+import { buildLocalized } from './build-localized.mjs';
 import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +30,7 @@ export function copyPublicFiles(output, relative = '') {
 		mkdirSync(dirname(target), { recursive: true });
 		copyFileSync(join(root, path), target);
 	}
+	if (!relative) buildLocalized(output, root);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -1,7 +1,7 @@
-import { MAX_GRAPH_INPUTS, buildAuthenticationGraph } from './src/authentication-graph.js?v=22';
-import { AUTHENTICATION_GRAPH_MESSAGES, authenticationGraphErrorKey } from './src/authentication-graph-i18n.js?v=22';
-import { registerPwa } from './src/pwa.js?v=22';
-import { createToolI18n } from './src/tool-i18n.js?v=22';
+import { MAX_GRAPH_INPUTS, buildAuthenticationGraph } from './src/authentication-graph.js?v=23';
+import { AUTHENTICATION_GRAPH_MESSAGES, authenticationGraphErrorKey } from './src/authentication-graph-i18n.js?v=23';
+import { registerPwa } from './src/pwa.js?v=23';
+import { createToolI18n } from './src/tool-i18n.js?v=23';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const form = document.getElementById('authentication-graph-form');

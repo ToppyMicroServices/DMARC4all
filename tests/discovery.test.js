@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { copyPublicFiles } from '../scripts/build-site.mjs';
+import { PUBLIC_PAGES, SUPPORTED_LANGS, localHref } from '../src/language.js';
+import { esc } from '../src/safe-html.js';
+import { copy } from '../scripts/discovery-copy.mjs';
+
+const origin = 'https://dmarc4all.toppymicros.com';
+const codes = ['', ...SUPPORTED_LANGS];
+const href = (page, code) => origin + (code ? '/' + code : '') + '/' + (page === 'index' ? '' : page);
+
+test('every public page is readable without scripts, canonical and linked to all its editions', t => {
+	const output = mkdtempSync(join(tmpdir(), 'dmarc4all-search-'));
+	t.after(() => rmSync(output, { recursive: true, force: true }));
+	copyPublicFiles(output);
+	const read = (...parts) => readFileSync(join(output, ...parts), 'utf8');
+	const sitemap = read('sitemap.xml');
+	const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+	assert.equal(urls.length, PUBLIC_PAGES.length * codes.length);
+	assert.equal(new Set(urls).size, urls.length);
+	assert.deepEqual(Object.keys(copy).sort(), [...SUPPORTED_LANGS].sort());
+	assert.match(read('robots.txt'), /User-agent: \*\nAllow: \/\nDisallow: \/api\//);
+	assert.ok(read('robots.txt').includes('Sitemap: ' + origin + '/sitemap.xml'));
+	for (const code of codes) {
+		const lang = code || 'en';
+		const guide = read(code, 'llms.txt');
+		if (code) assert.ok(read('llms.txt').includes(origin + '/' + code + '/llms.txt'));
+		for (const page of PUBLIC_PAGES) {
+			const url = href(page, code);
+			const html = read(code, page + '.html');
+			assert.ok(urls.includes(url) && guide.includes('(' + url + ')'), url);
+			assert.ok(html.includes('<html lang="' + lang + '"'), url);
+			assert.ok(html.includes(`rel="help" type="text/plain" href="${href('llms.txt', code)}"`), url);
+			assert.equal(html.match(/rel="canonical"/g)?.length, 1, url);
+			assert.ok(html.includes(`<link rel="canonical" href="${url}">`), url);
+			assert.equal(html.match(/<link rel="alternate" hreflang=/g)?.length, codes.length, url);
+			for (const alt of codes) {
+				assert.ok(html.includes(`hreflang="${alt || 'x-default'}" href="${href(page, alt)}"`), url + ' ' + alt);
+			}
+			assert.equal(html.match(/type="application\/ld\+json"/g)?.length, 1, url);
+			const schema = JSON.parse(html.match(/id="page-schema"[^>]+>(.*?)<\/script>/)[1]);
+			assert.equal(schema.url, url);
+			assert.equal(schema.inLanguage, lang);
+			assert.ok(schema.name && schema.description && html.includes('<title>' + esc(schema.name) + '</title>'), url);
+			assert.ok(html.includes(`name="description" content="${esc(schema.description)}"`), url);
+			assert.doesNotMatch(html, /noindex|\{RUA_\w+\}|>undefined</i);
+			const body = html.split('<body')[1];
+			assert.match(body, /<h1[^>]*>[^<]+<\/h1>/);
+			if (page === 'index') {
+				assert.ok(body.includes(esc(copy[lang].checks)), url);
+				assert.ok(body.includes('href="' + href('tlsrpt_analyzer', code).slice(origin.length) + '"'), url);
+			}
+			for (const [, target] of html.matchAll(/\s(?:href|src)="([^"#?]+)(?:[?#][^"]*)?"/g)) {
+				if (/^(?:https?:|mailto:)/i.test(target)) continue;
+				assert.ok(target.startsWith('/') && !target.startsWith('//'), url + ' ' + target);
+				const path = join(output, target);
+				assert.ok(existsSync(target.endsWith('/') ? join(path, 'index.html') : path) || existsSync(path + '.html'), url + ' ' + target);
+			}
+		}
+	}
+});
+
+test('internal navigation keeps the tool, language and fragment while downloads stay at the root', () => {
+	assert.equal(localHref('tlsrpt_analyzer.html#quote', 'bn'), '/bn/tlsrpt_analyzer#quote');
+	assert.equal(localHref('/ja/ai_usage', 'de'), '/de/ai_usage');
+	assert.equal(localHref('/zh/', 'auto'), '/');
+	assert.equal(localHref('/ja/llms.txt', 'en'), '/en/llms.txt');
+	assert.equal(localHref('schemas/test.json', 'es'), '/schemas/test.json');
+	for (const url of ['https://example.org/', 'mailto:test@example.org', '#results']) assert.equal(localHref(url, 'ja'), url);
+});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { readReport, analyzeReport, ReportError } from '../src/tlsrpt-analysis.js?v=22';
+import { readReport, analyzeReport, ReportError } from '../src/tlsrpt-analysis.js?v=23';
 import { quoteMetadata, readQuote } from '../src/tlsrpt-recovery.js';
 import { example, quoted } from './fixtures/tlsrpt.js';
 

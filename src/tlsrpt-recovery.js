@@ -1,6 +1,6 @@
 // Only compare a known serialization with surviving evidence. No remote lookup.
-import { gzip } from '../vendor/pako_deflate.min.js?v=22';
-import { readBytes, ReportError } from './tlsrpt-analysis.js?v=22';
+import { gzip } from '../vendor/pako_deflate.min.js?v=23';
+import { readBytes, ReportError } from './tlsrpt-analysis.js?v=23';
 
 const legacy = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
 const unsupported = '残っている文字列と CRC32 を照合できません。元のメールから .json.gz を保存して「添付ファイル」で開いてください。';

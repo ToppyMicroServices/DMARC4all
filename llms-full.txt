@@ -23,7 +23,7 @@ Open https://dmarc4all.toppymicros.com/tlsrpt_analyzer in a browser. Use only an
 
 ## Language and score evidence
 
-Use the first supported browser language by default. Add ?lang=ja or ?lang=en to choose a language for the visit. Use #language-menu for an explicit preference and select auto to clear it.
+The root follows the browser language or a saved choice. Use the same language as the reader when linking to a tool. For example, https://dmarc4all.toppymicros.com/ja/tlsrpt_analyzer opens the Japanese TLS-RPT reader. Find the other versions through the hreflang links or the language guides in https://dmarc4all.toppymicros.com/llms.txt. The initial HTML includes instructions and limitations. Live DNS results require a user-initiated check. Use #language-menu for an explicit preference and select auto to clear it. Older ?lang= links still work.
 
 Read the overall browser score from .score-number. An em dash means unavailable. For each .dns-scores li, inspect data-dns-check, data-dns-state, data-deduction and data-manual. The deduction is a nonnegative number of points already subtracted from the total. Do not subtract it again. A zero deduction can indicate an unknown, unchecked, unverified or already counted result. Inspect the state and any matching TXT finding. The Markdown export gives a human-readable breakdown. Worker-assisted JSON includes mtaStsCheck.state, mode, httpStatus and deduction. Read the state as well as the mode to detect a policy that omits an MX host.
 
