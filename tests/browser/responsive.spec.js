@@ -6,6 +6,7 @@ const PUBLIC_PAGES = [
 	'index_enterprise.html',
 	'header_analyzer.html',
 	'rua_analyzer.html',
+	'tlsrpt_analyzer.html',
 	'authentication_graph.html',
 	'rua_service.html',
 	'rua_service_enterprise.html',

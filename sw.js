@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-const CACHE_VERSION = 'v31';
+const CACHE_VERSION = 'v32';
 const SHELL_CACHE = `dmarc4all-shell-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline.html';
 
@@ -23,6 +23,12 @@ const PRECACHE_PATHS = [
 	'/index.html',
 	'/header_analyzer.html',
 	'/rua_analyzer.html',
+	'/tlsrpt_analyzer.html',
+	'/assets/tlsrpt.css?v=21',
+	'/src/tlsrpt.js?v=21',
+	'/src/tlsrpt-analysis.js?v=21',
+	'/src/tlsrpt-recovery.js?v=21',
+	'/vendor/pako_deflate.min.js?v=21',
 	'/authentication_graph.html',
 	'/index_enterprise.html',
 	'/offline.html',
