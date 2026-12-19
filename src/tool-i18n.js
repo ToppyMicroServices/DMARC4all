@@ -1,18 +1,9 @@
-import { LANG_STORAGE_KEY } from './i18n.js?v=21';
+import { currentLanguage, mountLanguageMenu } from './language.js?v=22';
 
 export function createToolI18n(messages) {
-	let saved = '';
-	try { saved = localStorage.getItem(LANG_STORAGE_KEY) || ''; } catch { /* storage can be unavailable */ }
-	const query = new URLSearchParams(location.search).get('lang') || '';
-	const queryLanguage = String(query || '').slice(0, 2).toLowerCase();
-	const browser = String(navigator.language || '').slice(0, 2).toLowerCase();
-	const language = [query, saved, browser, document.documentElement.lang]
-		.map((value) => String(value || '').slice(0, 2).toLowerCase())
-		.find((value) => messages[value]) || 'en';
+	const { lang: language } = currentLanguage(Object.keys(messages));
 	document.documentElement.lang = language;
-	if (queryLanguage && messages[queryLanguage] && language === queryLanguage) {
-		try { localStorage.setItem(LANG_STORAGE_KEY, language); } catch { /* storage can be unavailable */ }
-	}
+	mountLanguageMenu();
 	const t = (key, variables = {}) => {
 		const template = messages[language] && messages[language][key] || messages.en && messages.en[key] || key;
 		return String(template).replace(/\{(\w+)\}/g, (_, name) => String(variables[name] ?? ''));

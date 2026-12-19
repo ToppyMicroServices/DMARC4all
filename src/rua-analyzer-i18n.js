@@ -10,6 +10,7 @@ function messages(values) {
 
 export const RUA_ANALYZER_MESSAGES = {
 	en: messages({
+		'page.tls': "Read a TLS report (TLS-RPT)",
 		'lang.label': 'Language', 'page.documentTitle': 'RUA Analyzer | DMARC4all', 'page.description': 'Browser-local RFC 9990 DMARC aggregate report analyzer for XML, gzip, and ZIP files.',
 		'page.pill': 'Browser-local', 'page.title': 'RUA Analyzer', 'page.intro': 'Load RFC 9990 aggregate reports in XML, gzip, or ZIP form. Files remain in this browser.',
 		'page.workspaceAria': 'RUA aggregate report analyzer', 'page.selectFiles': 'Select RUA files', 'page.noFiles': 'No files selected.', 'page.selectDiagnosis': 'Optional DNS diagnosis JSON', 'page.noDiagnosis': 'No diagnosis selected.',
@@ -34,6 +35,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.authentication-result-unavailable': 'Authentication result unavailable', 'failure.override': 'override: {type}'
 	}),
 	ja: messages({
+		'page.tls': "TLS-RPT を日本語で読む",
 		'lang.label': '言語', 'page.documentTitle': 'RUAレポート解析 | DMARC4all', 'page.description': 'RFC 9990のDMARC集約レポートをXML、gzip、ZIPからブラウザー内だけで解析します。',
 		'page.pill': 'ブラウザー内で処理', 'page.title': 'RUAレポート解析', 'page.intro': 'RFC 9990の集約レポートをXML、gzip、ZIP形式で読み込みます。ファイルはブラウザー外へ送信されません。',
 		'page.workspaceAria': 'RUA集約レポート解析', 'page.selectFiles': 'RUAファイルを選択', 'page.noFiles': 'ファイルは選択されていません。', 'page.selectDiagnosis': 'DNS診断JSON（任意）', 'page.noDiagnosis': '診断は選択されていません。',
@@ -56,6 +58,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF不一致', 'failure.spf-unknown': 'SPF不明', 'failure.dkim-not-aligned': 'DKIM不一致', 'failure.dkim-unknown': 'DKIM不明', 'failure.authentication-result-unavailable': '認証結果を利用できません', 'failure.override': '上書き理由: {type}'
 	}),
 	es: messages({
+		'page.tls': "Leer un informe TLS (TLS-RPT)",
 		'lang.label': 'Idioma', 'page.documentTitle': 'Analizador RUA | DMARC4all', 'page.description': 'Analizador local de informes agregados DMARC RFC 9990 en XML, gzip y ZIP.',
 		'page.pill': 'Local en el navegador', 'page.title': 'Analizador RUA', 'page.intro': 'Cargue informes agregados RFC 9990 en formato XML, gzip o ZIP. Los archivos permanecen en este navegador.',
 		'page.workspaceAria': 'Analizador de informes agregados RUA', 'page.selectFiles': 'Seleccionar archivos RUA', 'page.noFiles': 'No se seleccionaron archivos.', 'page.selectDiagnosis': 'JSON de diagnóstico DNS opcional', 'page.noDiagnosis': 'No se seleccionó un diagnóstico.',
@@ -78,6 +81,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF no alineado', 'failure.spf-unknown': 'SPF desconocido', 'failure.dkim-not-aligned': 'DKIM no alineado', 'failure.dkim-unknown': 'DKIM desconocido', 'failure.authentication-result-unavailable': 'Resultado de autenticación no disponible', 'failure.override': 'excepción: {type}'
 	}),
 	de: messages({
+		'page.tls': "TLS-Bericht lesen (TLS-RPT)",
 		'lang.label': 'Sprache', 'page.documentTitle': 'RUA-Analyse | DMARC4all', 'page.description': 'Lokale Analyse von DMARC-Sammelberichten nach RFC 9990 aus XML-, gzip- und ZIP-Dateien.',
 		'page.pill': 'Lokal im Browser', 'page.title': 'RUA-Analyse', 'page.intro': 'Laden Sie Sammelberichte nach RFC 9990 als XML, gzip oder ZIP. Die Dateien bleiben in diesem Browser.',
 		'page.workspaceAria': 'RUA-Sammelberichte analysieren', 'page.selectFiles': 'RUA-Dateien auswählen', 'page.noFiles': 'Keine Dateien ausgewählt.', 'page.selectDiagnosis': 'Optionales DNS-Diagnose-JSON', 'page.noDiagnosis': 'Keine Diagnose ausgewählt.',
@@ -100,6 +104,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF nicht ausgerichtet', 'failure.spf-unknown': 'SPF unbekannt', 'failure.dkim-not-aligned': 'DKIM nicht ausgerichtet', 'failure.dkim-unknown': 'DKIM unbekannt', 'failure.authentication-result-unavailable': 'Authentifizierungsergebnis nicht verfügbar', 'failure.override': 'Ausnahme: {type}'
 	}),
 	ko: messages({
+		'page.tls': "TLS 보고서 읽기(TLS-RPT)",
 		'lang.label': '언어', 'page.documentTitle': 'RUA 분석기 | DMARC4all', 'page.description': 'RFC 9990 DMARC 집계 보고서의 XML, gzip, ZIP 파일을 브라우저 안에서 분석합니다.',
 		'page.pill': '브라우저 내부 처리', 'page.title': 'RUA 분석기', 'page.intro': 'RFC 9990 집계 보고서를 XML, gzip 또는 ZIP 형식으로 불러옵니다. 파일은 이 브라우저 안에만 남습니다.',
 		'page.workspaceAria': 'RUA 집계 보고서 분석기', 'page.selectFiles': 'RUA 파일 선택', 'page.noFiles': '선택된 파일이 없습니다.', 'page.selectDiagnosis': 'DNS 진단 JSON(선택)', 'page.noDiagnosis': '선택된 진단이 없습니다.',
@@ -122,6 +127,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF 정렬되지 않음', 'failure.spf-unknown': 'SPF 알 수 없음', 'failure.dkim-not-aligned': 'DKIM 정렬되지 않음', 'failure.dkim-unknown': 'DKIM 알 수 없음', 'failure.authentication-result-unavailable': '인증 결과를 사용할 수 없음', 'failure.override': '예외: {type}'
 	}),
 	vi: messages({
+		'page.tls': "Đọc báo cáo TLS (TLS-RPT)",
 		'lang.label': 'Ngôn ngữ', 'page.documentTitle': 'Trình phân tích RUA | DMARC4all', 'page.description': 'Phân tích báo cáo tổng hợp DMARC RFC 9990 từ XML, gzip và ZIP ngay trong trình duyệt.',
 		'page.pill': 'Cục bộ trong trình duyệt', 'page.title': 'Trình phân tích RUA', 'page.intro': 'Nạp báo cáo tổng hợp RFC 9990 ở dạng XML, gzip hoặc ZIP. Tệp chỉ ở trong trình duyệt này.',
 		'page.workspaceAria': 'Trình phân tích báo cáo tổng hợp RUA', 'page.selectFiles': 'Chọn tệp RUA', 'page.noFiles': 'Chưa chọn tệp.', 'page.selectDiagnosis': 'JSON chẩn đoán DNS tùy chọn', 'page.noDiagnosis': 'Chưa chọn chẩn đoán.',
@@ -144,6 +150,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF chưa căn chỉnh', 'failure.spf-unknown': 'SPF không xác định', 'failure.dkim-not-aligned': 'DKIM chưa căn chỉnh', 'failure.dkim-unknown': 'DKIM không xác định', 'failure.authentication-result-unavailable': 'Không có kết quả xác thực', 'failure.override': 'ngoại lệ: {type}'
 	}),
 	th: messages({
+		'page.tls': "อ่านรายงาน TLS (TLS-RPT)",
 		'lang.label': 'ภาษา', 'page.documentTitle': 'เครื่องมือวิเคราะห์ RUA | DMARC4all', 'page.description': 'วิเคราะห์รายงานรวม DMARC ตาม RFC 9990 จาก XML, gzip และ ZIP ภายในเบราว์เซอร์',
 		'page.pill': 'ประมวลผลในเบราว์เซอร์', 'page.title': 'เครื่องมือวิเคราะห์ RUA', 'page.intro': 'โหลดรายงานรวม RFC 9990 ในรูปแบบ XML, gzip หรือ ZIP ไฟล์จะอยู่ในเบราว์เซอร์นี้เท่านั้น',
 		'page.workspaceAria': 'เครื่องมือวิเคราะห์รายงานรวม RUA', 'page.selectFiles': 'เลือกไฟล์ RUA', 'page.noFiles': 'ยังไม่ได้เลือกไฟล์', 'page.selectDiagnosis': 'JSON การวินิจฉัย DNS (ไม่บังคับ)', 'page.noDiagnosis': 'ยังไม่ได้เลือกการวินิจฉัย',
@@ -166,6 +173,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF ไม่ตรงกัน', 'failure.spf-unknown': 'ไม่ทราบ SPF', 'failure.dkim-not-aligned': 'DKIM ไม่ตรงกัน', 'failure.dkim-unknown': 'ไม่ทราบ DKIM', 'failure.authentication-result-unavailable': 'ไม่มีผลการยืนยันตัวตน', 'failure.override': 'ข้อยกเว้น: {type}'
 	}),
 	km: messages({
+		'page.tls': "អានរបាយការណ៍ TLS (TLS-RPT)",
 		'lang.label': 'ភាសា', 'page.documentTitle': 'កម្មវិធីវិភាគ RUA | DMARC4all', 'page.description': 'វិភាគរបាយការណ៍សរុប DMARC RFC 9990 ពី XML, gzip និង ZIP ក្នុងកម្មវិធីរុករក។',
 		'page.pill': 'ដំណើរការក្នុងកម្មវិធីរុករក', 'page.title': 'កម្មវិធីវិភាគ RUA', 'page.intro': 'ផ្ទុករបាយការណ៍សរុប RFC 9990 ជា XML, gzip ឬ ZIP។ ឯកសារនៅតែក្នុងកម្មវិធីរុករកនេះ។',
 		'page.workspaceAria': 'កម្មវិធីវិភាគរបាយការណ៍សរុប RUA', 'page.selectFiles': 'ជ្រើសឯកសារ RUA', 'page.noFiles': 'មិនទាន់បានជ្រើសឯកសារ។', 'page.selectDiagnosis': 'JSON វិនិច្ឆ័យ DNS ជាជម្រើស', 'page.noDiagnosis': 'មិនទាន់បានជ្រើសការវិនិច្ឆ័យ។',
@@ -188,6 +196,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF មិនតម្រឹម', 'failure.spf-unknown': 'SPF មិនស្គាល់', 'failure.dkim-not-aligned': 'DKIM មិនតម្រឹម', 'failure.dkim-unknown': 'DKIM មិនស្គាល់', 'failure.authentication-result-unavailable': 'មិនមានលទ្ធផលផ្ទៀងផ្ទាត់', 'failure.override': 'ករណីលើកលែង: {type}'
 	}),
 	my: messages({
+		'page.tls': "TLS အစီရင်ခံစာ ဖတ်ရန် (TLS-RPT)",
 		'lang.label': 'ဘာသာစကား', 'page.documentTitle': 'RUA ခွဲခြမ်းစိတ်ဖြာကိရိယာ | DMARC4all', 'page.description': 'RFC 9990 DMARC စုစည်းအစီရင်ခံစာ XML, gzip နှင့် ZIP ကို ဘရောက်ဇာအတွင်း ခွဲခြမ်းသည်။',
 		'page.pill': 'ဘရောက်ဇာအတွင်းသာ', 'page.title': 'RUA ခွဲခြမ်းစိတ်ဖြာကိရိယာ', 'page.intro': 'RFC 9990 စုစည်းအစီရင်ခံစာကို XML, gzip သို့မဟုတ် ZIP ဖြင့် ဖတ်ပါ။ ဖိုင်များသည် ဤဘရောက်ဇာအတွင်းသာ ရှိနေမည်။',
 		'page.workspaceAria': 'RUA စုစည်းအစီရင်ခံစာ ခွဲခြမ်းကိရိယာ', 'page.selectFiles': 'RUA ဖိုင်များရွေးရန်', 'page.noFiles': 'ဖိုင်မရွေးထားပါ။', 'page.selectDiagnosis': 'DNS စစ်ဆေးမှု JSON (ရွေးချယ်နိုင်)', 'page.noDiagnosis': 'စစ်ဆေးမှုမရွေးထားပါ။',
@@ -210,6 +219,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF မကိုက်ညီ', 'failure.spf-unknown': 'SPF မသိရ', 'failure.dkim-not-aligned': 'DKIM မကိုက်ညီ', 'failure.dkim-unknown': 'DKIM မသိရ', 'failure.authentication-result-unavailable': 'အထောက်အထားရလဒ် မရနိုင်', 'failure.override': 'ချွင်းချက်: {type}'
 	}),
 	id: messages({
+		'page.tls': "Baca laporan TLS (TLS-RPT)",
 		'lang.label': 'Bahasa', 'page.documentTitle': 'Penganalisis RUA | DMARC4all', 'page.description': 'Analisis lokal laporan agregat DMARC RFC 9990 dari XML, gzip, dan ZIP.',
 		'page.pill': 'Lokal di browser', 'page.title': 'Penganalisis RUA', 'page.intro': 'Muat laporan agregat RFC 9990 dalam bentuk XML, gzip, atau ZIP. Berkas tetap berada di browser ini.',
 		'page.workspaceAria': 'Penganalisis laporan agregat RUA', 'page.selectFiles': 'Pilih berkas RUA', 'page.noFiles': 'Tidak ada berkas yang dipilih.', 'page.selectDiagnosis': 'JSON diagnosis DNS opsional', 'page.noDiagnosis': 'Tidak ada diagnosis yang dipilih.',
@@ -232,6 +242,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF tidak selaras', 'failure.spf-unknown': 'SPF tidak diketahui', 'failure.dkim-not-aligned': 'DKIM tidak selaras', 'failure.dkim-unknown': 'DKIM tidak diketahui', 'failure.authentication-result-unavailable': 'Hasil autentikasi tidak tersedia', 'failure.override': 'pengecualian: {type}'
 	}),
 	et: messages({
+		'page.tls': "Loe TLS-i aruannet (TLS-RPT)",
 		'lang.label': 'Keel', 'page.documentTitle': 'RUA analüsaator | DMARC4all', 'page.description': 'RFC 9990 DMARC-i koondaruannete kohalik analüüs XML-, gzip- ja ZIP-failidest.',
 		'page.pill': 'Kohalikult brauseris', 'page.title': 'RUA analüsaator', 'page.intro': 'Laadige RFC 9990 koondaruanded XML-, gzip- või ZIP-vormingus. Failid jäävad sellesse brauserisse.',
 		'page.workspaceAria': 'RUA koondaruannete analüsaator', 'page.selectFiles': 'Vali RUA-failid', 'page.noFiles': 'Faile pole valitud.', 'page.selectDiagnosis': 'Valikuline DNS-diagnostika JSON', 'page.noDiagnosis': 'Diagnostikat pole valitud.',
@@ -254,6 +265,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF pole joondatud', 'failure.spf-unknown': 'SPF teadmata', 'failure.dkim-not-aligned': 'DKIM pole joondatud', 'failure.dkim-unknown': 'DKIM teadmata', 'failure.authentication-result-unavailable': 'Autentimistulemus pole saadaval', 'failure.override': 'erand: {type}'
 	}),
 	zh: messages({
+		'page.tls': "查看 TLS 报告（TLS-RPT）",
 		'lang.label': '语言', 'page.documentTitle': 'RUA分析器 | DMARC4all', 'page.description': '在浏览器本地分析RFC 9990 DMARC聚合报告，支持XML、gzip和ZIP。',
 		'page.pill': '浏览器本地处理', 'page.title': 'RUA分析器', 'page.intro': '加载XML、gzip或ZIP格式的RFC 9990聚合报告。文件只保留在此浏览器中。',
 		'page.workspaceAria': 'RUA聚合报告分析器', 'page.selectFiles': '选择RUA文件', 'page.noFiles': '未选择文件。', 'page.selectDiagnosis': 'DNS诊断JSON（可选）', 'page.noDiagnosis': '未选择诊断。',
@@ -276,6 +288,7 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF未对齐', 'failure.spf-unknown': 'SPF未知', 'failure.dkim-not-aligned': 'DKIM未对齐', 'failure.dkim-unknown': 'DKIM未知', 'failure.authentication-result-unavailable': '身份验证结果不可用', 'failure.override': '例外: {type}'
 	}),
 	ru: messages({
+		'page.tls': "Открыть отчёт TLS (TLS-RPT)",
 		'lang.label': 'Язык', 'page.documentTitle': 'Анализатор RUA | DMARC4all', 'page.description': 'Локальный анализ сводных отчётов DMARC RFC 9990 из XML, gzip и ZIP.',
 		'page.pill': 'Локально в браузере', 'page.title': 'Анализатор RUA', 'page.intro': 'Загрузите сводные отчёты RFC 9990 в формате XML, gzip или ZIP. Файлы остаются в этом браузере.',
 		'page.workspaceAria': 'Анализатор сводных отчётов RUA', 'page.selectFiles': 'Выбрать файлы RUA', 'page.noFiles': 'Файлы не выбраны.', 'page.selectDiagnosis': 'JSON диагностики DNS (необязательно)', 'page.noDiagnosis': 'Диагностика не выбрана.',
@@ -300,6 +313,7 @@ export const RUA_ANALYZER_MESSAGES = {
 };
 
 RUA_ANALYZER_MESSAGES.bn = messages({
+		'page.tls': "TLS প্রতিবেদন পড়ুন (TLS-RPT)",
 	'tables.sourceIp': 'Source IP', 'tables.dkimDomain': 'DKIM d=', 'tables.spfDomain': 'SPF domain',
 	'lang.label': 'ভাষা', 'page.documentTitle': 'RUA Analyzer | DMARC4all', 'page.description': 'Browser-এর ভেতরে XML, gzip ও ZIP file-এর RFC 9990 DMARC aggregate report বিশ্লেষণ করুন।',
 	'page.pill': 'Browser-এর ভেতরে', 'page.title': 'RUA Analyzer', 'page.intro': 'XML, gzip বা ZIP আকারের RFC 9990 aggregate report load করুন। File এই browser-এর মধ্যেই থাকে।',

@@ -173,8 +173,7 @@ test('direct graph entry registers the PWA and exposes accessible localized cont
 	assert.match(script, /localizedValue\('relation', edge\.relation\)/);
 	assert.match(script, /endpoint\(edge\.to\)/);
 	assert.match(script, /edge\.evidence\.join/);
-	assert.match(script, /localStorage\.setItem\(LANG_STORAGE_KEY/);
-	assert.match(script, /url\.searchParams\.set\('lang', language\)/);
+	assert.match(script, /createToolI18n\(AUTHENTICATION_GRAPH_MESSAGES\)/);
 	assert.match(script, /if \(building\) return/);
 	assert.match(script, /submit\.disabled = true/);
 	assert.match(script, /setAttribute\('aria-busy', 'true'\)/);
@@ -185,9 +184,8 @@ test('direct graph entry registers the PWA and exposes accessible localized cont
 	assert.doesNotMatch(script, /String\(error && error\.message \|\| error\)/);
 	assert.match(html, /data-tool-i18n="page\.title"/);
 	assert.match(html, /multiple/);
-	assert.equal((html.match(/data-lang-choice=/g) || []).length, SUPPORTED_LANGS.length);
-	assert.match(html, /aria-pressed="false"/);
-	assert.match(html, /data-tool-i18n-aria-label="page\.language"/);
+	assert.match(html, /<select id="language-menu"/);
+	assert.doesNotMatch(html, /data-lang-choice=/);
 	assert.match(html, /id="authentication-graph-description"/);
 	assert.match(html, /<link rel="canonical" href="https:\/\/dmarc4all\.toppymicros\.com\/authentication_graph\.html">/);
 	assert.match(styles, /\.file-control:focus-within/);

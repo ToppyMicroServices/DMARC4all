@@ -1,0 +1,107 @@
+// Evidence from the selected resolver and (when opted in) the published policy.
+// These are configuration checks. No SMTP connections or certificate matching.
+const dnsName = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+const normalize = value => String(value).trim().toLowerCase().replace(/\.$/, '');
+const known = result => result && !result.TC && (result.Status === 0 || result.Status === 3);
+const validated = response => response?.AD === true && response.CD !== true;
+
+export function mxNames(records) {
+	return [...new Set(records.map(record => normalize(String(record).replace(/^\d+\s+/, ''))))];
+}
+
+export function policyMode(body, hosts) {
+	const lines = body.trim().split(/\r?\n/);
+	const fields = new Map();
+	for (const line of lines) {
+		const match = /^([a-z][\w.-]*)\s*:\s*(.+?)\s*$/i.exec(line);
+		if (!match) return 'invalid';
+		const key = match[1].toLowerCase();
+		if (key !== 'mx' && fields.has(key)) return 'invalid';
+		fields.set(key, [...(fields.get(key) || []), match[2]]);
+	}
+	const mode = fields.get('mode')?.[0];
+	const age = fields.get('max_age')?.[0];
+	if (!/^version:\s*STSv1\s*$/i.test(lines[0]) || fields.get('version')?.[0] !== 'STSv1'
+		|| !['testing', 'enforce', 'none'].includes(mode) || !/^\d{1,10}$/.test(age) || Number(age) > 31557600) return 'invalid';
+	if (mode === 'none') return 'none';
+	const patterns = (fields.get('mx') || []).map(normalize);
+	if (!patterns.length || patterns.some(p => !dnsName.test(p.replace(/^\*\./, '')))) return 'invalid';
+	if (mode === 'testing') return mode;
+	if (!hosts.length || hosts.some(host => !dnsName.test(host))) return 'unknown';
+	const matches = (pattern, host) => pattern.startsWith('*.')
+		? host.slice(host.indexOf('.') + 1) === pattern.slice(2)
+		: host === pattern;
+	return hosts.every(host => patterns.some(pattern => matches(pattern, host))) ? 'enforce' : 'mismatch';
+}
+
+export async function stsState(response, records, hosts, fetchPolicy) {
+	if (!known(response)) return 'unknown';
+	const policies = records.filter(row => /^v=STSv1\b/.test(row.data));
+	if (!policies.length) return 'missing';
+	if (policies.length !== 1 || !/^v=STSv1\s*;\s*id=[A-Za-z0-9]{1,32}\s*(?:;|$)/.test(policies[0].data)) return 'invalid';
+	if (!fetchPolicy) return 'unchecked';
+	const result = await fetchPolicy();
+	if (!result?.status || result.corsBlocked) return 'unknown';
+	if (result.status !== 200) return 'unavailable';
+	if (result.ct && !/^text\/plain(?:\s*;|$)/i.test(result.ct)) return 'invalid';
+	if (typeof result.text !== 'string') return 'unknown';
+	return result.truncated ? 'unknown' : policyMode(result.text, hosts);
+}
+
+// Resolvers use either presentation format or RFC 3597 generic RDATA.
+export function usableTlsa(value) {
+	let data = String(value || '').trim();
+	const raw = /^\\?#\s+(\d+)\s+([\da-f\s]+)$/i.exec(data);
+	if (raw) {
+		const hex = raw[2].replace(/\s/g, '');
+		if (Number(raw[1]) * 2 !== hex.length || hex.length <= 6) return false;
+		data = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).join(' ') + ' ' + hex.slice(6);
+	}
+	const parts = /^([23])\s+([01])\s+([012])\s+([\da-f\s]+)$/i.exec(data);
+	if (!parts) return false;
+	const hex = parts[4].replace(/\s/g, '');
+	if (parts[3] === '0') return hex.length > 2 && hex.length % 2 === 0 && hex.startsWith('30');
+	return hex.length === (parts[3] === '1' ? 64 : 128);
+}
+
+export async function daneState(mx, hosts, query) {
+	if (!known(mx) || mx.Status !== 0 || !hosts.length || hosts.length > 12 || hosts.some(h => !dnsName.test(h))) {
+		return { state: 'unknown', hosts: [] };
+	}
+	const rows = await Promise.all(hosts.map(async host => {
+		const name = '_25._tcp.' + host;
+		const row = { host, state: 'unknown' };
+		try {
+			const reply = await query(name, 'TLSA');
+			if (!known(reply)) return row;
+			const answers = reply.Answer || [];
+			const data = answers.filter(item => item.type === 52 || item.type === 'TLSA');
+			if (data.some(item => item.name && normalize(item.name) !== name)) return row;
+			if (!data.length) {
+				if (!answers.some(item => item.type === 5 || item.type === 'CNAME')) row.state = 'missing';
+			} else if (reply.Status === 0) {
+				row.records = data.map(item => ({ name, type: 'TLSA', ttl: item.TTL ?? null, value: item.data }));
+				if (!data.some(item => usableTlsa(item.data))) row.state = 'invalid';
+				else row.state = validated(mx) && validated(reply) ? 'validated' : 'unverified';
+			}
+		} catch { /* Keep failed lookups distinct from a negative DNS answer. */ }
+		return row;
+	}));
+	const missing = rows.filter(r => r.state === 'missing' || r.state === 'invalid').length;
+	let state = 'validated';
+	if (missing === rows.length) state = rows.every(r => r.state === 'missing') ? 'missing' : 'invalid';
+	else if (missing) state = 'partial';
+	else if (rows.some(r => r.state === 'unknown')) state = 'unknown';
+	else if (rows.some(r => r.state === 'unverified')) state = 'unverified';
+	return { state, hosts: rows };
+}
+
+export function transportScore(results, nullMx) {
+	if (nullMx) return [];
+	const sts = results.mta_sts?.state || (results.mta_sts?.record ? 'unchecked' : 'missing');
+	const dane = results.dane?.state || 'unknown';
+	return [
+		{ protocol: 'MTA-STS', state: sts, manual: Boolean(results.mta_sts?.manual), deduction: sts === 'testing' ? 3 : ['missing', 'none', 'invalid', 'mismatch', 'unavailable'].includes(sts) ? 5 : 0 },
+		{ protocol: 'DANE', state: dane, deduction: dane === 'partial' ? 3 : ['missing', 'invalid'].includes(dane) ? 5 : 0 }
+	];
+}

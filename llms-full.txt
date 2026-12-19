@@ -10,7 +10,7 @@ Portable report schema version: 1.3.0
 Schema: https://dmarc4all.toppymicros.com/schemas/diagnosis-result-1.3.0.schema.json
 Example: https://dmarc4all.toppymicros.com/examples/diagnosis-result.example.json
 
-## TLS-RPT aggregate report reader (Japanese)
+## TLS-RPT aggregate report reader
 
 Open https://dmarc4all.toppymicros.com/tlsrpt_analyzer in a browser. Use only an authorized local report. No upload endpoint, DNS lookup or remote recovery is involved. Never put report data in a URL.
 
@@ -20,12 +20,20 @@ Open https://dmarc4all.toppymicros.com/tlsrpt_analyzer in a browser. Use only an
 - Each #results article has data-policy. Read its h3 domain and the integer data-success and data-failure attributes on its descendants. Keep policies separate. #download saves the input or reconstructed JSON in the browser. #clear removes the inputs and results.
 - A recovered result matches the visible bytes and a complete CRC32 under a narrow Google serialization model. It cannot authenticate the sender. A no-policy-found report does not imply cleartext delivery. No aggregate report proves what happened to one specific email.
 
+## Language and score evidence
+
+Use the first supported browser language by default. Add ?lang=ja or ?lang=en to choose a language for the visit. Use #language-menu for an explicit preference and select auto to clear it.
+
+Read the overall browser score from .score-number. An em dash means unavailable. For each .dns-scores li, inspect data-dns-check, data-dns-state, data-deduction and data-manual. The deduction is a nonnegative number of points already subtracted from the total. Do not subtract it again. A zero deduction can indicate an unknown, unchecked, unverified or already counted result. Inspect the state and any matching TXT finding. The Markdown export gives a human-readable breakdown. The portable JSON keeps its existing 1.3.0 schema.
+
+A pasted MTA-STS policy is a local simulation. Only a readable HTTPS response can verify the published mode. DANE has no enforcement mode. The resolver can supply DNSSEC evidence for MX and TLSA, but no SMTP certificate or individual delivery is verified.
+
 ## What the diagnosis checks
 
 - DMARC TXT at _dmarc.<domain>, including policy and aggregate-report destination signals.
 - SPF TXT records, risky +all use, multiple-record conditions, and a bounded expansion view.
 - Common DKIM selector candidates and CNAME delegation signals. This is not exhaustive selector discovery.
-- BIMI, MX, MTA-STS, TLS-RPT, CAA, and DNSSEC public records.
+- BIMI, MX, MTA-STS, DANE, TLS-RPT, CAA, and DNSSEC public records.
 - Explicitly opted-in public RDAP and lightweight HTTPS reference checks, plus optional small-scale subdomain checks.
 - Best-effort DNS hosting and mail-platform signals.
 

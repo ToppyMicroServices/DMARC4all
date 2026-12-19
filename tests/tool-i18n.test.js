@@ -55,13 +55,13 @@ const MESSAGES = {
 	de: { greeting: 'Hallo' }
 };
 
-test('createToolI18n persists a supported query language during initialization', () => {
+test('a shared URL can override the page language without overwriting the saved choice', () => {
 	withToolEnvironment({ search: '?lang=de', saved: 'en' }, ({ values, writes }) => {
 		const t = createToolI18n(MESSAGES);
 		assert.equal(document.documentElement.lang, 'de');
 		assert.equal(t('greeting'), 'Hallo');
-		assert.equal(values.get(LANG_STORAGE_KEY), 'de');
-		assert.deepEqual(writes, [[LANG_STORAGE_KEY, 'de']]);
+		assert.equal(values.get(LANG_STORAGE_KEY), 'en');
+		assert.deepEqual(writes, []);
 	});
 });
 

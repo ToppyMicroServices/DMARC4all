@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-import { dom } from './dom.js?v=21';
-import { esc, sanitizeUrl, setSafeInnerHTML } from './safe-html.js?v=21';
-import { createDiagnosisRunner } from './diagnose.js?v=21';
-import { normalizeDohUrl, normalizeDomain, dkimLookupHints, runDnsblQuick } from './diagnostics.js?v=21';
-import { createI18n, LANG_STORAGE_KEY } from './i18n.js?v=21';
-import { createRenderer } from './render.js?v=21';
+import { dom } from './dom.js?v=22';
+import { esc, sanitizeUrl, setSafeInnerHTML } from './safe-html.js?v=22';
+import { createDiagnosisRunner } from './diagnose.js?v=22';
+import { normalizeDohUrl, normalizeDomain, dkimLookupHints, runDnsblQuick } from './diagnostics.js?v=22';
+import { currentLanguage, mountLanguageMenu, syncLanguageLinks } from './language.js?v=22';
+import { createI18n } from './i18n.js?v=22';
+import { createRenderer } from './render.js?v=22';
 
 const {
 	form,
@@ -29,8 +30,6 @@ const {
 	externalProbes,
 	dnsblCheck,
 	consentCheckbox,
-	langSelect,
-	langChoiceButtons,
 	ENTERPRISE_MODE,
 	resolverSelect,
 	resolverCustom,
@@ -74,9 +73,7 @@ let activeDohEndpoint = null;
 
 const i18n = createI18n();
 const {
-	detectLang,
 	getLang,
-	initialLang,
 	isJa,
 	setLang: setLangValue,
 	statusText,
@@ -238,19 +235,6 @@ function initResolverSelection() {
 function applyI18n() {
 	const lang = getLang();
 	document.documentElement.lang = lang;
-	if (langSelect) langSelect.value = lang;
-	if (langChoiceButtons.length) {
-		langChoiceButtons.forEach((button) => {
-			const value = button.getAttribute('data-lang-choice');
-			button.classList.toggle('active', value === lang);
-			button.setAttribute('aria-pressed', value === lang ? 'true' : 'false');
-		});
-		const activeButton = langChoiceButtons.find((button) => button.classList.contains('active'));
-		const switcher = activeButton?.closest('.lang-switch');
-		if (switcher && switcher.scrollWidth > switcher.clientWidth) {
-			switcher.scrollLeft = Math.max(0, activeButton.offsetLeft - ((switcher.clientWidth - activeButton.offsetWidth) / 2));
-		}
-	}
 	document.querySelectorAll('[data-i18n]').forEach((el) => {
 		const key = el.getAttribute('data-i18n');
 		if (!key) return;
@@ -272,7 +256,7 @@ function applyI18n() {
 		el.setAttribute('aria-label', t(key));
 	});
 	updateSeo(lang);
-	updateInternalLinks(lang);
+	syncLanguageLinks();
 	updateDiagnosisButtonState();
 	updateResolverUi();
 }
@@ -286,12 +270,6 @@ function updateDiagnosisButtonState() {
 
 function setLang(lang) {
 	setLangValue(lang);
-	try {
-		localStorage.setItem(LANG_STORAGE_KEY, getLang());
-	} catch {
-		// ignore storage failures
-	}
-	updateLangUrl(getLang());
 	applyI18n();
 	if (lastDiagnosisRun && !languageRerunInProgress) {
 		void rerunLastDiagnosisForLanguage();
@@ -318,30 +296,15 @@ async function rerunLastDiagnosisForLanguage() {
 }
 
 function initI18n() {
-	let saved = '';
-	try {
-		saved = localStorage.getItem(LANG_STORAGE_KEY) || '';
-	} catch {
-		saved = '';
-	}
-	setLangValue(initialLang(saved) || detectLang());
-	try {
-		localStorage.setItem(LANG_STORAGE_KEY, getLang());
-	} catch {
-		// ignore storage failures
-	}
-	if (langSelect) {
-		langSelect.value = getLang();
-		langSelect.addEventListener('change', (event) => setLang(event.target.value));
-	}
-	if (langChoiceButtons.length) {
-		langChoiceButtons.forEach((button) => {
-			button.addEventListener('click', () => setLang(button.getAttribute('data-lang-choice')));
-		});
-	}
+	setLangValue(currentLanguage().lang);
+	mountLanguageMenu(setLang);
 	validateI18n();
 	applyI18n();
 	initResolverSelection();
+	document.getElementById('domain')?.addEventListener('input', () => {
+		const policy = document.getElementById('policy-text');
+		if (policy) policy.value = '';
+	});
 }
 
 function getCanonicalBaseUrl() {
@@ -362,32 +325,6 @@ function buildLocalizedUrl(lang) {
 	url.hash = '';
 	if (lang && lang !== 'ja') url.searchParams.set('lang', lang);
 	return url.toString();
-}
-
-function updateLangUrl(lang) {
-	if (!window.history || typeof window.history.replaceState !== 'function') return;
-	try {
-		window.history.replaceState({}, '', buildLocalizedUrl(lang));
-	} catch {
-		// ignore URL update failures
-	}
-}
-
-function updateInternalLinks(lang) {
-	document.querySelectorAll('a[href]').forEach((anchor) => {
-		const raw = anchor.dataset.baseHref || anchor.getAttribute('href') || '';
-		if (!anchor.dataset.baseHref) anchor.dataset.baseHref = raw;
-		if (!raw || raw.startsWith('#')) return;
-		try {
-			const url = new URL(raw, window.location.href);
-			if (url.origin !== window.location.origin || !/\.html$/i.test(url.pathname)) return;
-			url.searchParams.set('lang', lang);
-			const page = url.pathname.split('/').pop();
-			anchor.setAttribute('href', `${page}${url.search}${url.hash}`);
-		} catch {
-			// ignore malformed links
-		}
-	});
 }
 
 function upsertMeta(selector, attributes) {
@@ -478,7 +415,7 @@ initI18n();
 
 async function dohQuery(name, type) {
 	const endpoint = (activeDohEndpoint && activeDohEndpoint.url) ? activeDohEndpoint : getDohProviderById(DEFAULT_DOH_ID);
-	const url = `${endpoint.url}?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`;
+	const url = `${endpoint.url}?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}` + (['MX', 'TLSA', 'DS'].includes(type) ? '&do=true' : '');
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 6500);
 	try {
@@ -523,6 +460,7 @@ async function handleSubmit(event, deepFlag) {
 
 	try {
 		const options = {
+			policyText: document.getElementById('policy-text')?.value.trim() || '',
 			subdomainScan: !!(subdomainScan && subdomainScan.checked),
 			externalProbes: !!(externalProbes && externalProbes.checked),
 			goDeep: !!deepFlag

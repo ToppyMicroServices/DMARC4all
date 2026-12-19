@@ -1,3 +1,4 @@
+import { SUPPORTED_LANGS, currentLanguage, mountLanguageMenu, syncLanguageLinks } from './src/language.js?v=22';
 /*
  * Copyright 2026 ToppyMicroServices OÜ
  *
@@ -17,57 +18,11 @@
 (function () {
   'use strict';
 
-  const LANG_KEY = 'toppy-lang';
-  const SUPPORTED_LANGS = ['ja', 'en', 'es', 'de', 'ko', 'vi', 'th', 'km', 'my', 'id', 'et', 'zh', 'ru', 'bn'];
-  const LANGUAGE_LABELS = {
-    ja: '言語',
-    en: 'Language',
-    es: 'Idioma',
-    de: 'Sprache',
-    ko: '언어',
-    vi: 'Ngôn ngữ',
-    th: 'ภาษา',
-    km: 'ភាសា',
-    my: 'ဘာသာစကား',
-    id: 'Bahasa',
-    et: 'Keel',
-    zh: '语言',
-    ru: 'Язык',
-    bn: 'ভাষা'
-  };
-
   const root = document.documentElement;
   const pageId = String(root.dataset.i18nPage || '');
   const defaultLang = SUPPORTED_LANGS.includes(root.dataset.defaultLang) ? root.dataset.defaultLang : 'en';
   const pageMap = window.DOCUMENT_I18N?.[pageId] || {};
   let currentLang = defaultLang;
-
-  function detectLang() {
-    const candidates = navigator.languages || [navigator.language || ''];
-    for (const candidate of candidates) {
-      const prefix = String(candidate || '').slice(0, 2).toLowerCase();
-      if (SUPPORTED_LANGS.includes(prefix)) return prefix;
-    }
-    return defaultLang;
-  }
-
-  function langFromQuery() {
-    try {
-      const lang = String(new URLSearchParams(window.location.search).get('lang') || '').toLowerCase();
-      return SUPPORTED_LANGS.includes(lang) ? lang : '';
-    } catch {
-      return '';
-    }
-  }
-
-  function savedLang() {
-    try {
-      const lang = localStorage.getItem(LANG_KEY) || '';
-      return SUPPORTED_LANGS.includes(lang) ? lang : '';
-    } catch {
-      return '';
-    }
-  }
 
   function t(key) {
     const current = pageMap[currentLang] || {};
@@ -191,78 +146,26 @@
     document.head.appendChild(xDefault);
   }
 
-  function updateInternalLinks() {
-    document.querySelectorAll('a[href]').forEach(anchor => {
-      const raw = anchor.dataset.baseHref || anchor.getAttribute('href') || '';
-      if (!anchor.dataset.baseHref) anchor.dataset.baseHref = raw;
-      if (!/^(?:\.\/)?(?:index(?:_enterprise)?|standards_privacy|dns_provider_guides|ai_usage|rua_service(?:_enterprise)?|header_analyzer|rua_analyzer|authentication_graph)\.html(?:[?#]|$)/.test(raw)) return;
-      const url = new URL(raw, window.location.href);
-      url.searchParams.set('lang', currentLang);
-      anchor.setAttribute('href', `${url.pathname.split('/').pop()}${url.search}${url.hash}`);
-    });
-  }
-
   function applyI18n() {
     root.lang = currentLang;
-    document.querySelectorAll('[data-lang-choice]').forEach(button => {
-      const active = button.dataset.langChoice === currentLang;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-    const nav = document.querySelector('.lang-switch');
-    if (nav) {
-      nav.setAttribute('aria-label', LANGUAGE_LABELS[currentLang]);
-      const activeButton = nav.querySelector('.lang-btn.active');
-      if (activeButton && nav.scrollWidth > nav.clientWidth) {
-        nav.scrollLeft = Math.max(0, activeButton.offsetLeft - ((nav.clientWidth - activeButton.offsetWidth) / 2));
-      }
-    }
     document.querySelectorAll('[data-doc-i18n]').forEach(element => {
       element.textContent = t(element.dataset.docI18n);
     });
     document.querySelectorAll('[data-doc-i18n-html]').forEach(element => {
       element.innerHTML = sanitizeHtml(t(element.dataset.docI18nHtml));
     });
-    updateInternalLinks();
+    syncLanguageLinks();
     updateSeo();
   }
 
-  function updateUrl() {
-    try {
-      const url = new URL(window.location.href);
-      if (currentLang === defaultLang) url.searchParams.delete('lang');
-      else url.searchParams.set('lang', currentLang);
-      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-    } catch {
-      // The language still applies when history access is unavailable.
-    }
-  }
-
-  function setLang(lang) {
-    currentLang = SUPPORTED_LANGS.includes(lang) ? lang : defaultLang;
-    try {
-      localStorage.setItem(LANG_KEY, currentLang);
-    } catch {
-      // Language selection remains active for the current page.
-    }
-    updateUrl();
-    applyI18n();
-  }
-
-  function init() {
-    if (!Object.keys(pageMap).length) return;
-    currentLang = langFromQuery() || savedLang() || detectLang();
-    try {
-      localStorage.setItem(LANG_KEY, currentLang);
-    } catch {
-      // Language selection remains active for the current page.
-    }
-    document.querySelectorAll('[data-lang-choice]').forEach(button => {
-      button.addEventListener('click', () => setLang(button.dataset.langChoice || defaultLang));
-    });
-    applyI18n();
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+	function init() {
+		currentLang = currentLanguage().lang;
+		applyI18n();
+		mountLanguageMenu(lang => {
+			currentLang = lang;
+			applyI18n();
+		});
+	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+	else init();
 })();

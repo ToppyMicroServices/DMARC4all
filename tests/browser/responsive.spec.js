@@ -28,7 +28,7 @@ test('all public pages keep the monitor shell within responsive viewports', asyn
 			}));
 			expect(state.background, `${path} background at ${width}px`).toBe('rgb(14, 27, 50)');
 			expect(state.overflow, `${path} overflow at ${width}px`).toBeLessThanOrEqual(1);
-			expect(state.stylesheet, `${path} stylesheet at ${width}px`).toContain('styles.css?v=21');
+			expect(state.stylesheet, `${path} stylesheet at ${width}px`).toContain('styles.css?v=22');
 		}
 	}
 });
@@ -45,10 +45,12 @@ test('mobile landing keeps tools and every language accessible', async ({ page }
 		expect(box?.height || 0).toBeLessThan(48);
 	}
 
+	await expect(page.locator('#language-menu')).toBeVisible();
+	await expect(page.locator('.lang-btn')).toHaveCount(0);
+	await expect(page.locator('#language-menu option')).toHaveCount(LANGUAGES.length + 1);
 	for (const lang of LANGUAGES) {
-		await expect(page.locator(`[data-lang-choice="${lang}"]`)).toBeVisible();
+		await expect(page.locator('#language-menu option[value="' + lang + '"]')).toHaveAttribute('lang', lang);
 	}
-	await expect(page.locator('.lang-btn')).toHaveCount(LANGUAGES.length);
 
 	const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 	expect(horizontalOverflow).toBeLessThanOrEqual(1);
@@ -74,7 +76,7 @@ test('landing switches every locale without duplicated headings or overflow', as
 		await page.locator('.form-notes > summary').click();
 
 		for (const lang of LANGUAGES) {
-			await page.locator(`[data-lang-choice="${lang}"]`).click();
+			await page.locator('#language-menu').selectOption(lang);
 			await expect(page.locator('html')).toHaveAttribute('lang', lang);
 			const copy = await page.evaluate(() => ({
 				pill: document.querySelector('.hero .pill')?.textContent?.trim() || '',
@@ -107,7 +109,10 @@ test('beginner flow is direct and hides optional network and scan controls by de
 	await expect(page.locator('#subdomain-scan')).not.toBeVisible();
 	await expect(page.locator('#external-probes')).not.toBeVisible();
 
-	await advanced.locator('summary').click();
+	await advanced.locator(':scope > summary').click();
+	await expect(page.locator('#policy-text')).toBeHidden();
+	await page.locator('#policy-label').click();
+	await expect(page.locator('#policy-text')).toBeVisible();
 	await expect(page.locator('#subdomain-scan')).toBeVisible();
 	await expect(page.locator('#external-probes')).toBeVisible();
 });

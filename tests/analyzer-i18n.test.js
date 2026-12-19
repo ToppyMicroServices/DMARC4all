@@ -47,10 +47,8 @@ test('RUA table truncation is disclosed accessibly in every supported language',
 test('analyzer pages expose localized language and accessibility controls', async () => {
 	for (const page of ['header_analyzer.html', 'rua_analyzer.html']) {
 		const html = await readFile(new URL(`../${page}`, import.meta.url), 'utf8');
-		const choices = [...html.matchAll(/data-lang-choice="([a-z]{2})"/g)].map((match) => match[1]);
-		assert.deepEqual(choices.sort(), [...SUPPORTED_LANGS].sort(), `${page} language choices`);
-		assert.equal((html.match(/aria-pressed="false"/g) || []).length, SUPPORTED_LANGS.length, `${page} initial pressed states`);
-		assert.match(html, /data-tool-i18n-aria-label="lang\.label"/);
+		assert.match(html, /<select id="language-menu"/);
+		assert.doesNotMatch(html, /data-lang-choice=/);
 		assert.match(html, /data-tool-i18n="page\.documentTitle"/);
 		assert.match(html, /data-tool-i18n-aria-label="page\.resultAria"/);
 		assert.match(html, /<link rel="canonical" href="https:\/\/dmarc4all\.toppymicros\.com\/(?:header|rua)_analyzer\.html">/);
@@ -64,9 +62,7 @@ test('analyzer scripts persist language, propagate links, and retain export cont
 	]);
 	for (const script of [headerScript, ruaScript]) {
 		assert.match(script, /createToolI18n/);
-		assert.match(script, /localStorage\.setItem\(LANG_STORAGE_KEY/);
-		assert.match(script, /url\.searchParams\.set\('lang'/);
-		assert.match(script, /setAttribute\('aria-pressed'/);
+		assert.match(script, /createToolI18n\(\w+_MESSAGES\)/);
 	}
 	assert.match(headerScript, /format: 'dmarc4all-header-analysis'/);
 	assert.match(headerScript, /function uniqueFromDomain\(analysis\)/);

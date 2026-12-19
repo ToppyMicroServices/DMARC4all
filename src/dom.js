@@ -22,8 +22,6 @@ export const dom = {
 	externalProbes: document.getElementById('external-probes'),
 	dnsblCheck: document.getElementById('dnsbl-check'),
 	consentCheckbox: document.getElementById('consent'),
-	langSelect: document.getElementById('lang-select'),
-	langChoiceButtons: Array.from(document.querySelectorAll('[data-lang-choice]')),
 	ENTERPRISE_MODE: document.documentElement.dataset.enterprise === 'true',
 	resolverSelect: document.getElementById('resolver-select'),
 	resolverCustom: document.getElementById('resolver-custom'),

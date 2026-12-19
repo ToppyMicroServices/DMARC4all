@@ -1,6 +1,8 @@
-import { readReport, readBytes, ReportError } from './tlsrpt-analysis.js?v=21';
-import { readQuote, quoteMetadata } from './tlsrpt-recovery.js?v=21';
-import { registerPwa } from './pwa.js?v=21';
+import { currentLanguage, mountLanguageMenu } from './language.js?v=22';
+import { TLS_MESSAGES } from './tlsrpt-i18n.js?v=22';
+import { readReport, readBytes, ReportError } from './tlsrpt-analysis.js?v=22';
+import { readQuote, quoteMetadata } from './tlsrpt-recovery.js?v=22';
+import { registerPwa } from './pwa.js?v=22';
 
 const byId = id => document.getElementById(id);
 const file = byId('report-file');
@@ -10,23 +12,29 @@ const day = byId('report-day');
 const status = byId('status');
 const results = byId('results');
 const report = byId('report');
-const japan = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Tokyo' });
-const number = new Intl.NumberFormat('ja-JP');
+let lang, dateTime, number;
 let sequence = 0;
-let download;
-const reasons = new Map([
-	['starttls-not-supported', '受信サーバーが STARTTLS に対応していません。'],
-	['certificate-host-mismatch', '証明書の名前と接続先のホスト名が一致しません。'],
-	['certificate-expired', '証明書の有効期限が切れています。'],
-	['certificate-not-trusted', '証明書の信頼性を確認できません。'],
-	['validation-failure', 'TLS の検証に失敗しました。'],
-	['tlsa-invalid', 'TLSA レコードを検証できません。'],
-	['dnssec-invalid', 'DNSSEC の検証に失敗しました。'],
-	['dane-required', '必要な DANE の検証を完了できません。'],
-	['sts-policy-fetch-error', 'MTA-STS のポリシーを取得できません。'],
-	['sts-policy-invalid', 'MTA-STS のポリシーが無効です。'],
-	['sts-webpki-invalid', 'MTA-STS 配信先の HTTPS 証明書を検証できません。']
-]);
+let download, latest, lastError, statusKey;
+const t = key => TLS_MESSAGES[lang][key];
+
+function showStatus(key, error) {
+	statusKey = key;
+	lastError = error;
+	status.textContent = lang === 'ja' && error ? error.message : key ? t(key) : '';
+}
+
+function applyLanguage(code) {
+	lang = code;
+	document.documentElement.lang = lang;
+	document.title = t('title') + ' | DMARC4all';
+	document.querySelector('meta[name="description"]').content = t('intro');
+	for (const node of document.querySelectorAll('[data-tls]')) node.textContent = t(node.dataset.tls);
+	for (const node of document.querySelectorAll('[data-tls-label]')) node.setAttribute('aria-label', t(node.dataset.tlsLabel));
+	dateTime = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'medium', timeZone: lang === 'ja' ? 'Asia/Tokyo' : 'UTC' });
+	number = new Intl.NumberFormat(lang);
+	if (latest) render(latest);
+	showStatus(statusKey, lastError);
+}
 
 function element(tag, text, className) {
 	const node = document.createElement(tag);
@@ -40,25 +48,19 @@ function field(list, key, value) {
 }
 
 function explain(group) {
-	if (group.type === 'no-policy-found') {
-		return ['ポリシーを検出できず', '送信側は対象のポリシーを見つけられませんでした。暗号化されずに届いたという意味ではありません。現在の設定は別途ご確認ください。'];
-	}
-	if (group.type === 'tlsa') return ['DANE（TLSA）', '送信側が報告した TLSA レコードに基づく接続の集計です。'];
+	if (group.type === 'no-policy-found') return [t('noPolicy'), t('noHint')];
+	if (group.type === 'tlsa') return [lang === 'ja' ? 'DANE（TLSA）' : 'DANE (TLSA)', t('tlsa')];
 	if (group.type === 'sts') {
-		const modes = {
-			testing: 'testing（テスト中）。ポリシーに合わない接続も配送される場合があります。',
-			enforce: 'enforce（強制）。対応する送信側はポリシーを満たす接続でのみ配送します。',
-			none: 'none（適用なし）。MTA-STS による制限はありません。'
-		};
-		return ['MTA-STS', modes[group.mode] || 'この報告から適用モードは特定できません。'];
+		const modes = new Map([['testing', 'testHint'], ['enforce', 'enforceHint'], ['none', 'noneHint']]);
+		return ['MTA-STS', t(modes.get(group.mode) || 'unknown')];
 	}
-	return ['その他のポリシー', '未対応の種類です。元のポリシーと集計値を表示します。'];
+	return [t('other'), group.type];
 }
 
 function failures(errors) {
 	const section = element('section', undefined, 'errors');
 	const title = element('h4');
-	const more = element('button', '次の 20 件を表示', 'btn-secondary');
+	const more = element('button', t('more'), 'btn-secondary');
 	more.type = 'button';
 	section.append(title, more);
 	let index = 0;
@@ -69,16 +71,16 @@ function failures(errors) {
 			const code = item['result-type'];
 			const card = element('div', undefined, 'error');
 			const list = element('dl', undefined, 'detail');
-			card.append(element('p', reasons.get(code) || '報告元のエラーコードを確認してください。'), list);
-			field(list, '失敗件数', number.format(item['failed-session-count']));
-			field(list, 'エラー種別', code);
-			field(list, '受信 MX', item['receiving-mx-hostname']);
-			field(list, '受信 IP', item['receiving-ip']);
-			field(list, '送信 IP', item['sending-mta-ip']);
-			field(list, '補足コード', item['failure-reason-code']);
+			card.append(element('p', Object.hasOwn(t('reasons'), code) ? t('reasons')[code] : code), list);
+			field(list, t('fail'), number.format(item['failed-session-count']));
+			field(list, t('reason'), code);
+			field(list, t('rx') + ' · MX', item['receiving-mx-hostname']);
+			field(list, t('rx') + ' · IP', item['receiving-ip']);
+			field(list, t('tx') + ' · IP', item['sending-mta-ip']);
+			field(list, t('code'), item['failure-reason-code']);
 			section.insertBefore(card, more);
 		}
-		title.textContent = '失敗の内訳（' + index + ' / ' + errors.length + ' 項目）';
+		title.textContent = t('errors') + ' (' + number.format(index) + ' / ' + number.format(errors.length) + ')';
 		more.hidden = index === errors.length;
 	}
 	more.addEventListener('click', appendBatch);
@@ -91,7 +93,7 @@ function policyCard(group) {
 	card.dataset.policy = group.type;
 	const [title, description] = explain(group);
 	const counts = element('dl', undefined, 'counts');
-	for (const [key, label] of [['success', '成功した接続'], ['failure', '失敗した接続']]) {
+	for (const [key, label] of [['success', t('ok')], ['failure', t('fail')]]) {
 		const value = element('dd', number.format(group[key]), group[key] ? key : '');
 		value.dataset[key] = group[key];
 		const block = element('div');
@@ -100,38 +102,38 @@ function policyCard(group) {
 	}
 	card.append(element('h3', group.domain), counts, element('h4', title, group.type === 'no-policy-found' ? 'warn' : ''), element('p', description));
 	if (group.errors.length) card.append(failures(group.errors));
-	else if (group.failure) card.append(element('p', '失敗の内訳は報告されていません。', 'warn'));
+	else if (group.failure) card.append(element('p', t('missing'), 'warn'));
 	const detail = element('details');
 	const list = element('dl', undefined, 'detail');
-	field(list, 'ポリシー種別', group.type);
-	field(list, '受信 MX', group.hosts.join('\n'));
-	field(list, 'ポリシー原文', group.strings.join('\n'));
-	detail.append(element('summary', 'ポリシーの詳細'), list);
+	field(list, t('type'), group.type);
+	field(list, t('rx') + ' · MX', group.hosts.join('\n'));
+	field(list, t('raw'), group.strings.join('\n'));
+	detail.append(element('summary', t('details')), list);
 	card.append(detail);
 	return card;
 }
 
 function render(data) {
+	latest = data;
 	const info = element('dl', undefined, 'metadata');
-	field(info, '報告元', data.organization);
-	field(info, '集計期間（日本時間）', japan.format(data.start) + ' 〜 ' + japan.format(data.end));
-	field(info, '集計期間（UTC）', data.start.toISOString() + '\n' + data.end.toISOString());
-	field(info, 'レポート ID', data.id);
-	if (data.crc32) field(info, '復元時の CRC32', data.crc32 + '（一致）。送信者の本人確認には使えません。');
+	field(info, t('org'), data.organization);
+	field(info, t('period') + ' (UTC)', data.start.toISOString() + '\n' + data.end.toISOString());
+	field(info, lang === 'ja' ? 'レポート ID' : 'Report-ID', data.id);
+	if (data.crc32) field(info, 'CRC32', data.crc32 + ' · ' + t('crc'));
 	const context = element('details', undefined, 'context');
-	context.append(element('summary', '報告元・集計期間・レポート ID'), info);
-	const period = japan.format(data.start) + ' 〜 ' + japan.format(data.end) + '（日本時間）';
-	report.replaceChildren(element('p', period), context, element('p', '接続単位の集計です。個別のメールへの適用や到着は判定できません。'), ...data.groups.map(policyCard));
+	context.append(element('summary', t('context')), info);
+	const period = dateTime.format(data.start) + ' – ' + dateTime.format(data.end) + (lang === 'ja' ? '（日本時間）' : ' UTC');
+	report.replaceChildren(element('p', period), context, element('p', t('limit')), ...data.groups.map(policyCard));
 	download = new Blob([data.json], { type: 'application/json' });
 	results.hidden = false;
 }
 
 function resetResult() {
 	sequence++;
-	download = undefined;
+	download = latest = undefined;
 	results.hidden = true;
 	report.replaceChildren();
-	status.textContent = '';
+	showStatus('');
 	status.dataset.state = 'idle';
 	delete status.dataset.source;
 }
@@ -145,21 +147,20 @@ async function run(source, load) {
 	resetResult();
 	const ticket = sequence;
 	status.dataset.state = 'loading';
-	status.textContent = 'ブラウザ内で解析しています…';
+	showStatus('loading');
 	try {
 		const data = await load();
 		if (ticket !== sequence) return;
 		render(data);
 		status.dataset.source = data.crc32 ? 'recovered' : source;
 		status.dataset.state = 'ready';
-		status.textContent = source === 'sample' ? 'サンプルを表示中（架空のデータ）'
-			: data.crc32 ? '引用文から復元しました。残存文字と CRC32 が一致しました。'
-				: (data.gzip ? 'gzip を展開し、整合性を確認しました。' : 'JSON を読み込みました。');
+		showStatus(source === 'sample' ? 'example' : data.crc32 ? 'restored' : data.gzip ? 'gzip' : 'json');
 	} catch (error) {
 		if (ticket !== sequence) return;
 		resetResult();
 		status.dataset.state = 'error';
-		status.textContent = error instanceof ReportError ? error.message : '読み込めませんでした。添付ファイルを保存し直してください。';
+		if (error instanceof ReportError) showStatus(error.code, error);
+		else showStatus('bad');
 	}
 	status.focus({ preventScroll: true });
 	status.scrollIntoView({ block: results.hidden ? 'nearest' : 'start' });
@@ -226,4 +227,6 @@ byId('sample').addEventListener('click', () => run('sample', () => readBytes(new
 		'failure-details': [{ 'result-type': 'certificate-expired', 'receiving-mx-hostname': 'mx.example.com', 'failed-session-count': 1 }]
 	}]
 })))));
+applyLanguage(currentLanguage().lang);
+mountLanguageMenu(applyLanguage);
 registerPwa();

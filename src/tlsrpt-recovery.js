@@ -1,6 +1,6 @@
 // Only compare a known serialization with surviving evidence. No remote lookup.
-import { gzip } from '../vendor/pako_deflate.min.js?v=21';
-import { readBytes, ReportError } from './tlsrpt-analysis.js?v=21';
+import { gzip } from '../vendor/pako_deflate.min.js?v=22';
+import { readBytes, ReportError } from './tlsrpt-analysis.js?v=22';
 
 const legacy = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
 const unsupported = '残っている文字列と CRC32 を照合できません。元のメールから .json.gz を保存して「添付ファイル」で開いてください。';
@@ -11,7 +11,7 @@ function asBytes(value) {
 		let code = char.charCodeAt(0);
 		if (code > 255) {
 			const index = legacy.indexOf(char);
-			if (index === -1) throw new ReportError(unsupported);
+			if (index === -1) throw new ReportError(unsupported, 'mismatch');
 			code = index + 128;
 		}
 		bytes.push(code);
@@ -51,7 +51,7 @@ function googleSummary(domain, day) {
 
 function reconstruct(bytes, domain, day) {
 	const observed = visible(bytes);
-	if (observed[0] !== 0x8b || observed.length < 100 || observed.length > 1024) throw new ReportError(unsupported);
+	if (observed[0] !== 0x8b || observed.length < 100 || observed.length > 1024) throw new ReportError(unsupported, 'mismatch');
 	const template = googleSummary(domain, day);
 	const split = template.indexOf('0,"total-failure-session-count"');
 	const prefix = template.slice(0, split);
@@ -70,10 +70,10 @@ function reconstruct(bytes, domain, day) {
 		if (visible(compressed.slice(-8, -4)).length !== 4) continue;
 		const comparison = visible(compressed);
 		if (comparison.length !== observed.length || !comparison.every((byte, i) => byte === observed[i])) continue;
-		if (match) throw new ReportError(unsupported);
+		if (match) throw new ReportError(unsupported, 'mismatch');
 		match = { compressed, crc32: crc.toString(16).padStart(8, '0').toUpperCase() };
 	}
-	if (!match) throw new ReportError(unsupported);
+	if (!match) throw new ReportError(unsupported, 'mismatch');
 	return match;
 }
 
@@ -84,9 +84,9 @@ export function quoteMetadata(text) {
 }
 
 export async function readQuote(input, { domain = '', day = '' } = {}) {
-	if (input.length > 65536) throw new ReportError('貼り付けは 65,536 文字までです。大きいレポートは添付ファイルで開いてください。');
+	if (input.length > 65536) throw new ReportError('貼り付けは 65,536 文字までです。大きいレポートは添付ファイルで開いてください。', 'size');
 	const text = input.replace(/\r\n?/g, '\n').replace(/^(?:> ?)+/gm, '').trim();
-	if (!text) throw new ReportError('引用された文字化け部分を貼り付けてください。');
+	if (!text) throw new ReportError('引用された文字化け部分を貼り付けてください。', 'mismatch');
 	if (text.startsWith('{')) return readBytes(new TextEncoder().encode(text));
 	const encoded = text.match(/^H4sI[A-Za-z0-9+/=]*(?:\n[A-Za-z0-9+/=]+)*/m);
 	if (encoded) {
@@ -94,18 +94,18 @@ export async function readQuote(input, { domain = '', day = '' } = {}) {
 		try {
 			binary = atob(encoded[0]);
 		} catch {
-			throw new ReportError('Base64 の文字列が不完全です。添付部分の全行をコピーし直してください。');
+			throw new ReportError('Base64 の文字列が不完全です。添付部分の全行をコピーし直してください。', 'mismatch');
 		}
 		return readBytes(asBytes(binary));
 	}
 	const marker = text.search(/[‹\x8b]/);
-	if (marker < 0) throw new ReportError('gzip の先頭が見つかりません。件名に加えて、本文の文字化け部分も貼り付けてください。');
+	if (marker < 0) throw new ReportError('gzip の先頭が見つかりません。件名に加えて、本文の文字化け部分も貼り付けてください。', 'mismatch');
 	const metadata = quoteMetadata(text);
 	domain = domain.trim().toLowerCase() || metadata.domain;
 	day = day || metadata.day;
 	if (domain.length > 253 || !domain.split('.').every(part => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part))
 		|| !/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) {
-		throw new ReportError('件名の Report Domain と Report-ID の日付（UTC）を入力してください。');
+		throw new ReportError('件名の Report Domain と Report-ID の日付（UTC）を入力してください。', 'badDate');
 	}
 	const { compressed, crc32 } = reconstruct(asBytes(text.slice(marker)), domain, day);
 	// Decode again via the standard gzip reader, which validates CRC32 and ISIZE.

@@ -1,3 +1,4 @@
+import { SUPPORTED_LANGS, currentLanguage, mountLanguageMenu, syncLanguageLinks } from './src/language.js?v=22';
 /*
  * Copyright 2026 ToppyMicroServices OÜ
  *
@@ -17,33 +18,7 @@
 (function () {
 	'use strict';
 
-	const LANG_KEY = 'toppy-lang';
-	const SUPPORTED_LANGS = ['ja', 'en', 'vi', 'th', 'km', 'my', 'id', 'et', 'zh', 'ru', 'es', 'de', 'ko', 'bn'];
-
-	let currentLang = 'ja';
-
-	function detectLang() {
-		const nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-		const prefix = String(nav || '').slice(0, 2).toLowerCase();
-		if (SUPPORTED_LANGS.includes(prefix)) return prefix;
-		return 'ja';
-	}
-
-	function langFromQuery() {
-		try {
-			const params = new URLSearchParams(window.location.search || '');
-			const lang = String(params.get('lang') || '').trim().toLowerCase();
-			return SUPPORTED_LANGS.includes(lang) ? lang : '';
-		} catch {
-			return '';
-		}
-	}
-
-	function langFromDocument() {
-		const lang = String(document.documentElement.lang || '').trim().toLowerCase();
-		const prefix = lang.slice(0, 2);
-		return SUPPORTED_LANGS.includes(prefix) ? prefix : '';
-	}
+	let currentLang = 'en';
 
 	function getI18n() {
 		return window.I18N || {};
@@ -169,19 +144,6 @@
 		document.documentElement.lang = currentLang;
 		updateSeo();
 
-		const btns = Array.from(document.querySelectorAll('[data-lang-choice]'));
-		btns.forEach(btn => {
-			const v = btn.getAttribute('data-lang-choice');
-			const active = v === currentLang;
-			btn.classList.toggle('active', active);
-			btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-		});
-		const activeButton = btns.find(btn => btn.classList.contains('active'));
-		const switcher = activeButton?.closest('.lang-switch');
-		if (switcher && switcher.scrollWidth > switcher.clientWidth) {
-			switcher.scrollLeft = Math.max(0, activeButton.offsetLeft - ((switcher.clientWidth - activeButton.offsetWidth) / 2));
-		}
-
 		document.querySelectorAll('[data-i18n]').forEach(el => {
 			const key = el.getAttribute('data-i18n');
 			if (!key) return;
@@ -193,18 +155,7 @@
 			if (!key) return;
 			setSafeInnerHTML(el, fmt(t(key)));
 		});
-		updateInternalLinks();
-	}
-
-	function updateInternalLinks() {
-		document.querySelectorAll('a[href]').forEach(anchor => {
-			const raw = anchor.dataset.baseHref || anchor.getAttribute('href') || '';
-			if (!anchor.dataset.baseHref) anchor.dataset.baseHref = raw;
-			if (!/^(?:\.\/)?(?:index(?:_enterprise)?|rua_service(?:_enterprise)?|header_analyzer|rua_analyzer|authentication_graph|standards_privacy|dns_provider_guides|ai_usage)\.html(?:[?#]|$)/.test(raw)) return;
-			const url = new URL(raw, window.location.href);
-			url.searchParams.set('lang', currentLang);
-			anchor.setAttribute('href', `${url.pathname.split('/').pop()}${url.search}${url.hash}`);
-		});
+		syncLanguageLinks();
 	}
 
 	function getCanonicalBaseUrl() {
@@ -225,14 +176,6 @@
 		url.hash = '';
 		if (lang && lang !== 'ja') url.searchParams.set('lang', lang);
 		return url.toString();
-	}
-
-	function updateUrl(lang) {
-		try {
-			window.history.replaceState({}, '', buildLocalizedUrl(lang));
-		} catch {
-			// ignore
-		}
 	}
 
 	function upsertMeta(selector, attributes) {
@@ -307,44 +250,14 @@
 		ensureAlternateLinks();
 	}
 
-	function setLang(lang) {
-		currentLang = SUPPORTED_LANGS.includes(lang) ? lang : 'ja';
-		try {
-			localStorage.setItem(LANG_KEY, currentLang);
-		} catch {
-			// ignore
-		}
-		updateUrl(currentLang);
-		applyI18n();
-	}
-
 	function init() {
-		let saved = '';
-		try {
-			saved = localStorage.getItem(LANG_KEY) || '';
-		} catch {
-			saved = '';
-		}
-		currentLang = langFromQuery() || langFromDocument() || ((saved && SUPPORTED_LANGS.includes(saved)) ? saved : detectLang());
-		try {
-			localStorage.setItem(LANG_KEY, currentLang);
-		} catch {
-			// ignore
-		}
-
-		Array.from(document.querySelectorAll('[data-lang-choice]')).forEach(btn => {
-			btn.addEventListener('click', () => {
-				const v = btn.getAttribute('data-lang-choice') || 'ja';
-				setLang(v);
-			});
-		});
-
+		currentLang = currentLanguage().lang;
 		applyI18n();
+		mountLanguageMenu(lang => {
+			currentLang = lang;
+			applyI18n();
+		});
 	}
-
-	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', init);
-	} else {
-		init();
-	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+	else init();
 })();

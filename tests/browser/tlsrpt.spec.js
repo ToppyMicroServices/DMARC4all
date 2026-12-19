@@ -33,7 +33,7 @@ test('mobile reader is reachable with no DNS check, distinguishes modes and expl
 });
 
 test('agent contract distinguishes real, recovered, sample and invalid data without sending a report', async ({ page }) => {
-	await page.goto('/tlsrpt_analyzer.html');
+	await page.goto('/tlsrpt_analyzer.html?lang=ja');
 	await page.evaluate(() => document.fonts.ready);
 	const outgoing = [];
 	const origin = new URL(page.url()).origin;
@@ -75,7 +75,7 @@ test('agent contract distinguishes real, recovered, sample and invalid data with
 
 test('groups, long names and batched errors remain readable at phone widths', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 700 });
-	await page.goto('/tlsrpt_analyzer.html');
+	await page.goto('/tlsrpt_analyzer.html?lang=ja');
 	const data = example();
 	data['report-id'] = 'x'.repeat(600);
 	const errors = Array(21).fill({ 'result-type': 'sts-policy-fetch-error', 'failed-session-count': 1, 'failure-reason-code': '<b>server</b>' });
