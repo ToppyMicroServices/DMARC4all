@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <link rel="stylesheet" href="styles.css?v=22">
   <script defer src="vendor/dompurify.min.js"></script>
-  <script defer src="i18n/document_pages.js?v=5"></script>
+  <script defer src="i18n/document_pages.js?v=6"></script>
   <script type="module" src="document_i18n.js?v=5"></script>
 </head>
 <body>
@@ -87,7 +87,7 @@
       <section class="card p-16 mt-12">
         <h2 data-doc-i18n="policy.title">DMARC4all の方針</h2>
         <ul class="list">
-          <li data-doc-i18n="policy.li1">公開 DNS だけを診断し、メール送受信やサーバー内部設定には触れません。</li>
+          <li data-doc-i18n="policy.li1">公開版は MTA-STS を自動確認します。その他の HTTPS 確認と RDAP 照会は任意です。</li>
           <li data-doc-i18n="policy.li2">RUA は段階導入のための可視化として扱い、RUF は慎重に説明します。</li>
           <li data-doc-i18n="policy.li3">RUA XML の原本を保存しない、または必要最小限の非可逆な集計に寄せる設計を優先します。</li>
           <li data-doc-i18n="policy.li4">p=none を完了扱いにせず、quarantine / reject へ進むための準備度を表示します。</li>

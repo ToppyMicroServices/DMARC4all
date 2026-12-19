@@ -19,7 +19,7 @@ No fixed response-time commitment is made.
 
 ## System and Scope
 
-DMARC4all is a static browser application with a local Node.js CLI and composite
+DMARC4all is a browser application with a Cloudflare policy reader, with a local Node.js CLI and composite
 GitHub Action. The covered surfaces are:
 
 - browser pages that process domains, message headers, EML, diagnosis JSON,
@@ -29,7 +29,7 @@ GitHub Action. The covered surfaces are:
 - service-worker caching and the documented public-network requests.
 
 The application does not receive or send mail, access a mailbox, change DNS, or
-operate a server-side diagnosis API. The default public-browser diagnosis and
+operate a general-purpose diagnosis API. The public-browser diagnosis and
 CLI `check` query public DNS through the selected DNS-over-HTTPS resolver. A
 separate, unchecked public-browser option permits RDAP and HTTPS reference
 requests to `rdap.org` and the registry RDAP service to which it redirects, the
@@ -41,6 +41,14 @@ The enterprise/offline browser entry point disables
 those optional requests and limits diagnosis traffic to the selected DoH
 endpoint. CLI `snapshot` optionally retrieves an MTA-STS policy over HTTPS;
 `--no-http` disables that request.
+
+On the Cloudflare site, a valid TXT signal triggers a same-origin POST
+containing the domain unless the user has disabled automatic MTA-STS.
+The Worker constructs the public HTTPS policy URL. A per-client rate limit,
+a 6-second deadline, no redirects and a 64 KiB response limit bound this
+operation. Only recognized policy fields and status are returned. The Worker
+does not store domains or record request bodies. Network infrastructure may
+log requests. Enterprise and static copies do not use the policy Worker.
 
 ## Threat Model and Trust Boundaries
 
@@ -72,7 +80,7 @@ signing domains are not automatically treated as provider identities.
 - Browser-local header, RUA, and graph content is not uploaded or persisted by
   these static pages. Downloads occur only after an explicit user action.
 - The default public-browser diagnosis and the enterprise/offline diagnosis do
-  not contact RDAP, checked-domain HTTPS, or external BIMI HTTPS destinations.
+  not contact RDAP, general website URLs or external BIMI HTTPS destinations.
   Public-browser RDAP and HTTPS reference checks require the separate explicit
   opt-in; the enterprise/offline entry point cannot enable them.
 - Automatic checked-domain and BIMI requests reject local, loopback, link-local,

@@ -4,7 +4,7 @@
 
 DMARC4all checks public DNS for email authentication and transport settings. Enter a domain to see the records, the reasons behind the score and suggested next steps. You can also open mail headers and aggregate reports locally in the browser. The report readers work without running a DNS check.
 
-The default check uses only the selected DNS resolver. The public site offers optional HTTPS and RDAP checks. The enterprise build keeps these off. Cloudflare Workers Static Assets serves the public site from this repository.
+The public site checks DNS and automatically retrieves MTA-STS via a same-origin Cloudflare Worker when a valid TXT signal is present. Turn off **Check MTA-STS automatically** for DNS alone. Other website, BIMI and registration checks remain off by default. The enterprise entry point uses DNS only.
 
 The interface uses the first supported browser language, falling back to English. Choose a language from the globe menu to save a preference, or choose **Auto** to clear it. A link such as [the Japanese TLS reader](https://dmarc4all.toppymicros.com/tlsrpt_analyzer?lang=ja) overrides that preference for the visit. Fourteen languages are available.
 
@@ -47,7 +47,7 @@ The score starts at 100 and stops at zero. The weights are product choices. Revi
 
 A valid Null MX exempts inbound transport and reporting checks. A deliberate no-mail profile also exempts DKIM and the DMARC reporting and subdomain deductions. Optional CAA and BIMI records can be absent without affecting the score. TXT chunks within one record are joined. Site verification tokens, unrelated TXT records, multiple reporting addresses and different DKIM selectors can coexist.
 
-- [MTA-STS](https://www.rfc-editor.org/rfc/rfc8461.html) publishes the mode in an HTTPS policy. A TXT record alone leaves the mode unverified. Enable the optional public check or paste the policy under **Advanced settings**. A pasted policy is labeled as manual and cannot verify that it is published. It cannot override a readable HTTPS response.
+- [MTA-STS](https://www.rfc-editor.org/rfc/rfc8461.html) publishes the mode in an HTTPS policy. The Worker reads the fixed policy path with a six-second timeout, a 64 KiB limit and no redirects. The browser checks all MX hosts against the parsed policy. Worker outages and incomplete reads leave the score provisional. A confirmed policy HTTP error such as 526 costs five points. Disable the automatic check to simulate a pasted policy locally.
 - [SMTP DANE](https://www.rfc-editor.org/rfc/rfc7672.html) has no testing or enforce switch. The browser checks MX and TLSA records for up to 12 distinct MX hosts, including backups. It uses the resolver’s DNSSEC validation signal for both. It does not contact SMTP servers or match live certificates.
 - Timeouts, missing validation evidence and browser restrictions such as CORS leave the affected check unverified without a deduction. A high score can include unverified items. The score and the DMARC enforcement readiness assessment serve separate purposes.
 
@@ -85,9 +85,9 @@ If a forwarded message contains garbled text, use the original attachment whenev
 - Header Analyzer results distinguish reported receiver evidence from independent verification. It does not cryptographically revalidate DKIM signatures.
 - RUA reports are parsed locally with 10 MiB compressed, 50 MiB expanded, 20-file, and 100,000-record limits. DTDs, entities, and unsafe archives are rejected.
 - Duplicate RUA report identities are counted once, conflicting duplicates are rejected, and readiness correlation requires the report policy domain to match the diagnosis policy source.
-- The default diagnosis queries **public DNS only** via the selected DNS-over-HTTPS (DoH) endpoint.
+- The hosted diagnosis uses **public DNS and automatic MTA-STS**. For a valid signal, the request body contains only the domain. The Worker retrieves https://mta-sts.example.org/.well-known/mta-sts.txt for example.org. Public requests can be logged by network providers.
 - In the public build, a separate unchecked option can enable public RDAP and HTTPS reference checks for that diagnosis.
-- No server-side component: input is processed in your browser.
+- The policy endpoint accepts only same-origin requests to /api/mta-sts. The Worker returns the observed status and parsed policy fields. Email, headers, reports, pasted policy text and score history stay in the browser.
 - Network requests go to:
   - The DoH endpoint selected in the UI (default: Cloudflare)
   - With explicit public-build opt-in: `rdap.org` and the registry RDAP service to which it redirects, the checked domain and its `www` / `mta-sts` hosts, and HTTPS BIMI `l=` / `a=` URLs
@@ -99,7 +99,7 @@ If a forwarded message contains garbled text, use the original attachment whenev
 - Standards and privacy position: https://dmarc4all.toppymicros.com/standards_privacy.html
 - DNS provider setup notes: https://dmarc4all.toppymicros.com/dns_provider_guides.html
 - IETF DMARC watch: track DMARCbis, DMARC Aggregate Reporting, and DMARC Failure Reporting; separate standards guidance from provider-specific behavior when they differ.
-- IETF/WG sharing position: the default diagnosis is a public-DNS-only implementation aid, with separately opted-in public reference checks; it is not a replacement for the specifications or a receiver-side conformance test. Feedback is especially useful on wording accuracy, RUA/RUF privacy guidance, and enforcement-readiness criteria.
+- Treat the result as an implementation aid. It cannot certify how any sender or receiver handles a particular message.
 
 ## AI and machine access
 
@@ -133,6 +133,10 @@ Then open:
 - http://localhost:8000/
 
 ### Cloudflare production site
+
+The Worker combines static assets and a bounded policy lookup. The global_fetch_strictly_public compatibility flag makes the lookup follow the public route even when the policy is served by another Worker on the same zone. The STS_LIMIT binding limits requests per client and location. The browser labels unresolved checks and does not call this endpoint on an ordinary static mirror.
+
+Exports for Worker-assisted runs use [schema 1.4.0](schemas/diagnosis-result-1.4.0.schema.json). The mtaStsCheck object records the state, mode, HTTP status and deduction. Other runs keep the immutable 1.3.0 contract.
 
 The Worker `toppymicros-dmarc4all` serves https://dmarc4all.toppymicros.com/.
 The Test workflow deploys pushes to main after the Node, Python, browser and
@@ -311,7 +315,7 @@ Apache License 2.0 (Apache-2.0). See `LICENSE`.
 
 ## Privacy notes (DoH)
 
-This tool sends DNS queries for the entered domain to the selected DNS-over-HTTPS (DoH) provider. That provider may log and/or aggregate queries according to its policy. If you want to minimize third-party visibility, select a DoH endpoint you control in the UI, or modify the DoH provider list in `app.js`. The public build sends RDAP or HTTPS reference requests only after the separate option is explicitly enabled for a diagnosis. An opted-in `rdap.org` request can redirect to the responsible registry's public RDAP service.
+The selected DNS resolver and, when automatic MTA-STS is active, Cloudflare Workers process the checked domain. Use the enterprise entry point and an approved resolver for DNS-only checks.
 
 ### Enterprise/offline build
 

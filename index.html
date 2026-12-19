@@ -140,6 +140,13 @@
                 <label for="domain" data-i18n="form.domain">ドメイン</label>
                 <input id="domain" name="domain" placeholder="example.com" required>
               </div>
+              <div class="sts-option" hidden>
+                <label class="flex-label">
+                  <input type="checkbox" id="worker-policy" class="w-auto" checked>
+                  <span data-i18n="transport.auto">Cloudflare Workers で MTA-STS を自動確認</span>
+                </label>
+                <p class="tiny muted" data-i18n="transport.disclosure">有効な TXT がある場合、ドメイン名だけを送信して公開ポリシーを取得します。</p>
+              </div>
               <details class="advanced-options">
                 <summary data-i18n="form.advancedSettings">詳細設定</summary>
                 <div class="advanced-options-body">

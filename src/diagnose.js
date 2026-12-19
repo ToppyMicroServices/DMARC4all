@@ -1,5 +1,5 @@
 import { isDkimRecord, txtIssue } from './dns-score.js?v=22';
-import { validMxRecord, mxNames, daneState, stsState, policyMode } from './transport.js?v=22';
+import { fetchWorkerPolicy, publicPolicyDomain, validMxRecord, mxNames, daneState, stsState, policyMode } from './transport.js?v=22';
 /*
  * Copyright 2026 ToppyMicroServices OÜ
  *
@@ -1194,9 +1194,21 @@ export function createDiagnosisRunner(deps) {
 				const stsRecords = extractTXTRecords(response);
 				if (response.Status === 0 && !response.TC) checkTxt('MTA-STS', '_mta-sts.' + domain, stsRecords);
 				const policyUrl = sanitizePublicHttpsUrl('https://mta-sts.' + domain + '/.well-known/mta-sts.txt');
-				results.mta_sts.state = await stsState(response, stsRecords, mxNames(results.mx.records),
-					allowExternalProbes && policyUrl ? () => fetchTextCors(policyUrl, 6500, 65536) : null);
-				if (opts.policyText && ['unchecked', 'unknown'].includes(results.mta_sts.state)
+				let readPolicy = null;
+				if (!ENTERPRISE_MODE && opts.workerPolicy === true && publicPolicyDomain(domain)) {
+					readPolicy = async () => {
+						results.meta.workerPolicy = true;
+						const observation = await fetchWorkerPolicy(domain);
+						results.mta_sts.httpStatus = observation?.status || null;
+						results.mta_sts.mode = observation?.policy?.mode || '';
+						return observation;
+					};
+				} else if (opts.workerPolicy === undefined && allowExternalProbes && policyUrl) {
+					// Standalone static copies have no same-origin API.
+					readPolicy = () => fetchTextCors(policyUrl, 6500, 65536);
+				}
+				results.mta_sts.state = await stsState(response, stsRecords, mxNames(results.mx.records), readPolicy);
+				if (opts.workerPolicy !== true && opts.policyText && ['unchecked', 'unknown'].includes(results.mta_sts.state)
 					&& response.Status === 0 && stsRecords.some(row => /^v=STSv1\b/.test(row.data)) && !response.TC) {
 					results.mta_sts.state = opts.policyText.length > 65536 ? 'invalid' : policyMode(opts.policyText, mxNames(results.mx.records));
 					results.mta_sts.manual = true;
@@ -1230,9 +1242,13 @@ export function createDiagnosisRunner(deps) {
 		if (results.mx.isNullMx) {
 			results.mta_sts.findings.push(mkFinding('low', t('mx.transportNotApplicable.title'), t('mx.transportNotApplicable.detail'), 'MX 0 .'));
 		} else {
-			const { state, record } = results.mta_sts;
+			const { state, record, mode, httpStatus } = results.mta_sts;
+			const source = results.meta.workerPolicy
+				? ['https://mta-sts.' + domain + '/.well-known/mta-sts.txt', httpStatus && 'HTTP ' + httpStatus, mode && 'mode: ' + mode].filter(Boolean)
+				: [];
 			results.mta_sts.findings.push(mkFinding(['missing', 'invalid', 'mismatch', 'unavailable', 'none'].includes(state) ? 'med' : 'low',
-				'MTA-STS · ' + t('transport.' + state), t('transport.stsHint'), record || '_mta-sts.' + domain));
+				'MTA-STS · ' + t('transport.' + state), t(results.meta.workerPolicy ? 'transport.workerHint' : 'transport.stsHint'),
+				[record || '_mta-sts.' + domain, ...source].join('\n')));
 			const evidence = results.dane.hosts.map(row => '_25._tcp.' + row.host + ' · ' + t('transport.' + row.state)).join('\n');
 			results.mta_sts.findings.push(mkFinding(['missing', 'partial', 'invalid'].includes(results.dane.state) ? 'med' : 'low',
 				'DANE · ' + t('transport.' + results.dane.state), t('transport.daneHint'), evidence));
