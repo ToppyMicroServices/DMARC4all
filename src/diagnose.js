@@ -1,3 +1,5 @@
+import { txtIssue } from './dns-score.js?v=22';
+import { mxNames, daneState, stsState, policyMode } from './transport.js?v=22';
 /*
  * Copyright 2026 ToppyMicroServices OÜ
  *
@@ -53,9 +55,9 @@ import {
 	spfEstimateLookupRisk,
 	spfHasAllQualifier,
 	spfIsIpOnly
-} from './diagnostics.js?v=21';
-import { analyzeDomain, buildDmarcTreeWalk } from './authentication-core.js?v=21';
-import { esc, sanitizePublicHttpsUrl } from './safe-html.js?v=21';
+} from './diagnostics.js?v=22';
+import { analyzeDomain, buildDmarcTreeWalk } from './authentication-core.js?v=22';
+import { esc, sanitizePublicHttpsUrl } from './safe-html.js?v=22';
 
 export function createDiagnosisRunner(deps) {
 	const {
@@ -109,6 +111,13 @@ export function createDiagnosisRunner(deps) {
 			return `v=spf1 ${tokens.join(' ')} ~all`.replace(/\s+/g, ' ').trim();
 		};
 		const remediation = [];
+		const txtIssues = [];
+		const failedDns = reply => reply.TC || (Number.isInteger(reply.Status) && ![0, 3].includes(reply.Status));
+		const checkTxt = (protocol, owner, records) => {
+			const issue = txtIssue(protocol, owner, records);
+			if (issue) txtIssues.push(issue);
+			return issue;
+		};
 		let domainTxtLookup = null;
 		const pushFixup = (item) => {
 			if (!item) return;
@@ -129,6 +138,7 @@ export function createDiagnosisRunner(deps) {
 				externalProbes: allowExternalProbes,
 				records: []
 			},
+			txtIssues,
 			priority: [],
 			fixups: [],
 			mailProvider: { id: 'generic', name: 'Generic / custom mail stack', confidence: 'Low', reason: '', signals: [] },
@@ -140,7 +150,8 @@ export function createDiagnosisRunner(deps) {
 			dkim: { selectors: [], findings: [], usesCname: false },
 			bimi: { name: '', record: '', l: '', a: '', findings: [] },
 			mx: { records: [], isNullMx: false, nullMxConflict: false, findings: [] },
-			mta_sts: { record: '', tlsrpt: '', findings: [] },
+			mta_sts: { record: '', tlsrpt: '', findings: [], state: 'unknown', reporting: 'unknown' },
+			dane: { state: 'unknown', hosts: [] },
 			caa: { records: [], findings: [] },
 			dnssec: { ds: [], dnskey: [], findings: [] },
 			web: { checks: [], findings: [] },
@@ -202,6 +213,7 @@ export function createDiagnosisRunner(deps) {
 			const jsonNS = await dohQuery(domain, 'NS');
 			const ns = extractNS(jsonNS);
 			results.dnsHosting.ns = ns;
+			results.dnsHosting.complete = jsonNS.Status === 0 && !jsonNS.TC;
 
 			const estimate = detectDnsHostingProviderFromNS(ns, { tr, trf });
 			results.dnsHosting.provider = estimate.provider;
@@ -264,9 +276,12 @@ export function createDiagnosisRunner(deps) {
 				const json = await dohQuery(`_dmarc.${walkedDomain}`, 'TXT');
 				dmarcLookups.push({
 					domain: walkedDomain,
-					status: Number.isInteger(json.Status) ? json.Status : 0
+					status: json.TC ? 2 : Number.isInteger(json.Status) ? json.Status : 0
 				});
 				const txtRecords = extractTXTRecords(json);
+				if (!json.TC && json.Status === 0 && !txtIssues.some(item => item.protocol === 'DMARC')) {
+					checkTxt('DMARC', '_dmarc.' + walkedDomain, txtRecords);
+				}
 				for (const txtRecord of txtRecords) {
 					dmarcRecords.push({
 						name: `_dmarc.${walkedDomain}`,
@@ -427,6 +442,7 @@ export function createDiagnosisRunner(deps) {
 				)
 			);
 		} catch (error) {
+			results.dmarc.unavailable = true;
 			results.errors.push(`DMARC 取得に失敗: ${String(error)}`);
 			results.dmarc.findings.push(
 				mkFinding(
@@ -447,9 +463,11 @@ export function createDiagnosisRunner(deps) {
 
 		try {
 			const json = domainTxtLookup || await dohQuery(domain, 'TXT');
+			if (failedDns(json)) throw new Error('DNS ' + (json.TC ? 'TC' : json.Status));
 			const txtRecords = extractTXTRecords(json);
 			const txt = txtRecords.map((record) => record.data);
-			const spfRecordObjs = txtRecords.filter((record) => String(record.data).toLowerCase().startsWith('v=spf1'));
+			if (!json.TC && json.Status === 0) checkTxt('SPF', domain, txtRecords);
+			const spfRecordObjs = txtRecords.filter(record => /^v=spf1(?:\s|$)/i.test(record.data));
 			const spfRecords = spfRecordObjs.map((record) => record.data);
 			results.spf.records = spfRecords;
 			if (spfRecordObjs.length) {
@@ -707,6 +725,7 @@ export function createDiagnosisRunner(deps) {
 				}
 			}
 		} catch (error) {
+			results.spf.unavailable = true;
 			results.errors.push(`SPF 取得に失敗: ${String(error)}`);
 			results.spf.findings.push(
 				mkFinding(
@@ -732,9 +751,11 @@ export function createDiagnosisRunner(deps) {
 				let delegatedTxtRecord = null;
 				try {
 					const jTxt = await dohQuery(name, 'TXT');
+					if (failedDns(jTxt)) throw new Error('Incomplete DNS answer');
 					txtRecords = extractTXTRecords(jTxt);
+					if (jTxt.Status === 0 && !jTxt.TC) checkTxt('DKIM', name, txtRecords);
 				} catch {
-					// ignore individual selector misses
+					results.dkim.unavailable = true;
 				}
 				const dkimTxtRecord = firstTxtRecordStartingWith(txtRecords, 'v=DKIM1');
 				const dkimTxt = dkimTxtRecord ? dkimTxtRecord.data : '';
@@ -752,12 +773,15 @@ export function createDiagnosisRunner(deps) {
 					if (cnameInfo.target) {
 						try {
 							const delegated = await dohQuery(cnameInfo.target, 'TXT');
+							if (failedDns(delegated)) throw new Error('Incomplete DNS answer');
 							const delegatedRecords = extractTXTRecords(delegated);
+							if (delegated.Status === 0 && !delegated.TC) checkTxt('DKIM', cnameInfo.target, delegatedRecords);
 							delegatedTxtRecord = firstTxtRecordStartingWith(delegatedRecords, 'v=DKIM1');
 							if (delegatedTxtRecord) {
 								results.meta.records.push({ name: cnameInfo.target, type: 'TXT', ttl: delegatedTxtRecord.ttl ?? null, value: delegatedTxtRecord.data });
 							}
 						} catch {
+							results.dkim.unavailable = true;
 							delegatedTxtRecord = null;
 						}
 					}
@@ -901,6 +925,7 @@ export function createDiagnosisRunner(deps) {
 				)
 			);
 		} catch (error) {
+			results.dkim.unavailable = true;
 			results.errors.push(`DKIM 取得に失敗: ${String(error)}`);
 			results.dkim.findings.push(
 				mkFinding(
@@ -923,6 +948,7 @@ export function createDiagnosisRunner(deps) {
 			for (const name of candidates) {
 				const json = await dohQuery(name, 'TXT');
 				const txtRecords = extractTXTRecords(json);
+				if (json.Status === 0 && !json.TC) checkTxt('BIMI', name, txtRecords);
 				const foundRecord = firstTxtRecordStartingWith(txtRecords, 'v=BIMI1');
 				if (foundRecord) {
 					record = foundRecord.data;
@@ -1108,8 +1134,23 @@ export function createDiagnosisRunner(deps) {
 		}
 
 		try {
-			const mx = extractMX(await dohQuery(domain, 'MX'));
+			const mxResponse = await dohQuery(domain, 'MX');
+			if (failedDns(mxResponse)) throw new Error('Incomplete DNS answer');
+			const mx = extractMX(mxResponse);
+			for (const row of mxResponse.Answer || []) {
+				if ([15, 'MX'].includes(row.type)) results.meta.records.push({ name: domain, type: 'MX', ttl: row.TTL ?? null, value: row.data });
+			}
+			if (mx.length && !classifyMxRecords(mx).hasNullMx) {
+				results.dane = await daneState(mxResponse, mxNames(mx), dohQuery);
+				for (const item of results.dane.hosts) {
+					for (const record of item.records || []) results.meta.records.push(record);
+				}
+			}
 			const mxClassification = classifyMxRecords(mx);
+			if (mxResponse.Status === 0 && !mxResponse.TC) {
+				if (!mx.length) results.mx.state = 'missing';
+				else if (!mxClassification.hasNullMx && mx.some(line => !/^\d{1,5}\s+\S+$/.test(line) || parseInt(line, 10) > 65535)) results.mx.state = 'invalid';
+			}
 			results.mx.records = mx;
 			results.mx.isNullMx = mxClassification.isNullMx;
 			results.mx.nullMxConflict = mxClassification.hasNullMxConflict;
@@ -1137,7 +1178,17 @@ export function createDiagnosisRunner(deps) {
 
 		if (!results.mx.isNullMx) {
 			try {
-				const stsRecords = extractTXTRecords(await dohQuery(`_mta-sts.${domain}`, 'TXT'));
+				const response = await dohQuery('_mta-sts.' + domain, 'TXT');
+				const stsRecords = extractTXTRecords(response);
+				const conflict = response.Status === 0 && !response.TC && checkTxt('MTA-STS', '_mta-sts.' + domain, stsRecords);
+				const policyUrl = sanitizePublicHttpsUrl('https://mta-sts.' + domain + '/.well-known/mta-sts.txt');
+				results.mta_sts.state = conflict ? 'invalid' : await stsState(response, stsRecords, mxNames(results.mx.records),
+					allowExternalProbes && policyUrl ? () => fetchTextCors(policyUrl, 6500, 65536) : null);
+				if (opts.policyText && ['unchecked', 'unknown'].includes(results.mta_sts.state)
+					&& response.Status === 0 && stsRecords.some(row => /^v=STSv1\b/.test(row.data)) && !response.TC) {
+					results.mta_sts.state = opts.policyText.length > 65536 ? 'invalid' : policyMode(opts.policyText, mxNames(results.mx.records));
+					results.mta_sts.manual = true;
+				}
 				const stsRecord = firstTxtRecordStartingWith(stsRecords, 'v=STSv1');
 				results.mta_sts.record = stsRecord ? stsRecord.data : '';
 				if (stsRecord) {
@@ -1148,9 +1199,14 @@ export function createDiagnosisRunner(deps) {
 			}
 
 			try {
-				const tlsRecords = extractTXTRecords(await dohQuery(`_smtp._tls.${domain}`, 'TXT'));
+				const tlsResponse = await dohQuery('_smtp._tls.' + domain, 'TXT');
+				const tlsRecords = extractTXTRecords(tlsResponse);
 				const tlsRecord = firstTxtRecordStartingWith(tlsRecords, 'v=TLSRPTv1');
 				results.mta_sts.tlsrpt = tlsRecord ? tlsRecord.data : '';
+				if (!tlsResponse.TC && [0, 3].includes(tlsResponse.Status)) {
+					const issue = checkTxt('TLS-RPT', '_smtp._tls.' + domain, tlsRecords);
+					results.mta_sts.reporting = issue ? 'invalid' : tlsRecord ? 'present' : 'missing';
+				}
 				if (tlsRecord) {
 					results.meta.records.push({ name: `_smtp._tls.${domain}`, type: 'TXT', ttl: tlsRecord.ttl ?? null, value: tlsRecord.data });
 				}
@@ -1161,16 +1217,19 @@ export function createDiagnosisRunner(deps) {
 
 		if (results.mx.isNullMx) {
 			results.mta_sts.findings.push(mkFinding('low', t('mx.transportNotApplicable.title'), t('mx.transportNotApplicable.detail'), 'MX 0 .'));
-		} else if (!results.mta_sts.record) {
-			results.mta_sts.findings.push(mkFinding('med', tr('MTA-STS なし（TLS強制の仕組みなし）', 'MTA-STS missing (no TLS enforcement)'), tr('受信側のTLSを強制したい場合に有効。まずはTLS-RPTと併せて段階導入を検討', 'Useful if you want to enforce TLS for inbound mail. Consider staged rollout alongside TLS-RPT.'), `dig +short TXT _mta-sts.${domain}`));
 		} else {
-			results.mta_sts.findings.push(mkFinding('low', tr('MTA-STS: TXTあり', 'MTA-STS: TXT present'), tr('TXT（id）設定を確認。別途 https://mta-sts.<domain>/.well-known/mta-sts.txt の公開が必要', 'Confirm the TXT (id). You also need to host https://mta-sts.<domain>/.well-known/mta-sts.txt'), `TXT _mta-sts.${domain}\n${results.mta_sts.record}`));
+			const { state, record } = results.mta_sts;
+			results.mta_sts.findings.push(mkFinding(['missing', 'invalid', 'mismatch', 'unavailable', 'none'].includes(state) ? 'med' : 'low',
+				'MTA-STS · ' + t('transport.' + state), t('transport.stsHint'), record || '_mta-sts.' + domain));
+			const evidence = results.dane.hosts.map(row => '_25._tcp.' + row.host + ' · ' + t('transport.' + row.state)).join('\n');
+			results.mta_sts.findings.push(mkFinding(['missing', 'partial', 'invalid'].includes(results.dane.state) ? 'med' : 'low',
+				'DANE · ' + t('transport.' + results.dane.state), t('transport.daneHint'), evidence));
 		}
 
-		if (!results.mx.isNullMx && !results.mta_sts.tlsrpt) {
-			results.mta_sts.findings.push(mkFinding('low', tr('TLS-RPT なし（任意）', 'TLS-RPT missing (optional)'), tr('TLSの失敗レポートを受けたい場合はTLS-RPTを追加する', 'Add TLS-RPT if you want reports about TLS failures.'), `dig +short TXT _smtp._tls.${domain}`));
-		} else if (!results.mx.isNullMx) {
-			results.mta_sts.findings.push(mkFinding('low', tr('TLS-RPT: TXTあり', 'TLS-RPT: TXT present'), tr('rua の宛先が運用可能か確認する', 'Confirm the rua address is deliverable and monitored.'), `TXT _smtp._tls.${domain}\n${results.mta_sts.tlsrpt}`));
+		if (!results.mx.isNullMx) {
+			const { reporting, tlsrpt } = results.mta_sts;
+			results.mta_sts.findings.push(mkFinding(reporting === 'invalid' ? 'med' : 'low',
+				'TLS-RPT · ' + t('transport.' + reporting), '_smtp._tls.' + domain, tlsrpt));
 		}
 
 		try {
@@ -1199,9 +1258,14 @@ export function createDiagnosisRunner(deps) {
 		}
 
 		try {
-			results.dnssec.ds = extractDS(await dohQuery(domain, 'DS'));
+			const ds = await dohQuery(domain, 'DS');
+			results.dnssec.ds = extractDS(ds);
+			results.dnssec.unavailable = Boolean(failedDns(ds));
+			results.dnssec.noDelegation = ds.Status === 0 && ds.AD === true && !ds.TC && !ds.CD
+				&& !results.dnssec.ds.length && !(ds.Answer || []).some(row => [43, 'DS', 5, 'CNAME'].includes(row.type));
 		} catch {
 			results.dnssec.ds = [];
+			results.dnssec.unavailable = true;
 		}
 		try {
 			results.dnssec.dnskey = extractDNSKEY(await dohQuery(domain, 'DNSKEY'));
@@ -1209,7 +1273,9 @@ export function createDiagnosisRunner(deps) {
 			results.dnssec.dnskey = [];
 		}
 
-		if (results.dnssec.ds && results.dnssec.ds.length) {
+		if (results.dnssec.unavailable) {
+			results.dnssec.findings.push(mkFinding('low', 'DNSSEC · ' + t('transport.unknown'), t('status.unavailableUnknown'), 'DS ' + domain));
+		} else if (results.dnssec.ds && results.dnssec.ds.length) {
 			results.dnssec.findings.push(mkFinding('low', tr('DNSSEC: DSあり', 'DNSSEC: DS present'), tr('DNSSECが有効の可能性。運用・更新（KSK/ZSK）手順を確認する', 'DNSSEC may be enabled. Ensure you have procedures for operation and key rollover (KSK/ZSK).'), results.dnssec.ds.slice(0, 3).join('\n')));
 		} else {
 			results.dnssec.findings.push(mkFinding('low', tr('DNSSEC: DSなし（任意/方針次第）', 'DNSSEC: DS missing (optional/policy)'), tr('ポリシーや要件により導入判断。メール認証（SPF/DKIM/DMARC）とは別軸', 'Adoption depends on policy/requirements. Separate concern from email auth (SPF/DKIM/DMARC).'), `dig +short DS ${domain}`));
@@ -1286,10 +1352,12 @@ export function createDiagnosisRunner(deps) {
 		results.score.overall = score.score;
 		results.score.spf = score.spfScore;
 		results.score.chips = score.chips;
+		results.score.deductions = score.deductions;
+		results.score.checks = score.checks;
 		results.score.spfChips = score.spfChips;
 
 		try {
-			if (!explicitlyNoMailProfile && !results.dmarc.record && results.source.classification !== 'unavailable') {
+			if (!explicitlyNoMailProfile && !results.dmarc.unavailable && !results.dmarc.record && results.source.classification !== 'unavailable') {
 				results.priority.push({
 					level: 'high',
 					title: tr('DMARC が未設定', 'DMARC missing'),
@@ -1311,7 +1379,7 @@ export function createDiagnosisRunner(deps) {
 					verify: `dig +short TXT _dmarc.${domain}`,
 					rollback: tr('追加した TXT を削除するか、直前の値に戻す', 'Remove the TXT you added, or restore the previous value.')
 				});
-			} else if (!explicitlyNoMailProfile) {
+			} else if (!explicitlyNoMailProfile && results.dmarc.record && !results.dmarc.unavailable && results.source.classification !== 'unavailable') {
 				const p = results.effectivePolicy || '';
 				const dmarcTags = results.dmarcPolicy.tags;
 				const ruaValue = dmarcTags.rua || '';
@@ -1375,7 +1443,7 @@ export function createDiagnosisRunner(deps) {
 			}
 
 			const spf = (results.spf.records && results.spf.records.length === 1) ? results.spf.records[0] : '';
-			if (!results.spf.records || results.spf.records.length === 0) {
+			if (!results.spf.unavailable && !results.spf.records.length) {
 				results.priority.push({
 					level: 'med',
 					title: tr('SPF が未設定', 'SPF missing'),
@@ -1449,7 +1517,7 @@ export function createDiagnosisRunner(deps) {
 			}
 
 			const dkimConfirmed = (results.dkim && Array.isArray(results.dkim.confirmedSelectors)) ? results.dkim.confirmedSelectors : [];
-			if (!dkimConfirmed.length && !explicitlyNoMailProfile) {
+			if (!results.dkim.unavailable && !dkimConfirmed.length && !explicitlyNoMailProfile) {
 				results.priority.push({
 					level: 'high',
 					title: tr('DKIM が未確認/未設定', 'DKIM unverified/missing'),
@@ -1464,7 +1532,7 @@ export function createDiagnosisRunner(deps) {
 				});
 			}
 
-			if (!results.mx.isNullMx && !results.mta_sts.record) {
+			if (!results.mx.isNullMx && results.mta_sts.state === 'missing') {
 				const idStamp = results.meta.timestamp.slice(0, 10).replace(/-/g, '') + '01';
 				const mtaStsValue = `v=STSv1; id=${idStamp}`;
 				pushFixup({
@@ -1484,7 +1552,7 @@ export function createDiagnosisRunner(deps) {
 				});
 			}
 
-			if (!results.mx.isNullMx && !results.mta_sts.tlsrpt) {
+			if (!results.mx.isNullMx && results.mta_sts.reporting === 'missing') {
 				const tlsRptValue = `v=TLSRPTv1; rua=mailto:tlsrpt@${domain}`;
 				pushFixup({
 					level: 'low',

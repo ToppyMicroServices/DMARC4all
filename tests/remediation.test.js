@@ -131,6 +131,8 @@ test('createDiagnosisRunner builds staged remediation with current and suggested
 		['_dmarc.example.com|TXT', txtAnswer('v=DMARC1; p=none')],
 		['example.com|TXT', txtAnswer('v=spf1 include:spf.protection.outlook.com +all')],
 		['example.com|MX', mxAnswer('0 example-com.mail.protection.outlook.com.')],
+		['_mta-sts.example.com|TXT', { Status: 3 }],
+		['_smtp._tls.example.com|TXT', { Status: 3 }],
 		['spf.protection.outlook.com|TXT', txtAnswer('v=spf1 ip4:192.0.2.10 -all')]
 	]);
 	const queries = [];
@@ -499,4 +501,57 @@ test('createRenderer outputs provider, trust, diff, and guide sections', () => {
 	assert.doesNotMatch(report.innerHTML, /Configured<\/strong>/);
 	assert.match(report.innerHTML, /<details class="card p-16 summary-card repro-details">/);
 	assert.ok(report.innerHTML.indexOf('report-grid') < report.innerHTML.indexOf('repro-details'));
+});
+
+test('a DNS-only run checks backup MX, respects opt-in, labels pasted policies and counts conflicting TXT once', async () => {
+	const lookups = [];
+	const runner = createRunner({
+		enterpriseMode: false,
+		dohQuery: async (name, type) => {
+			lookups.push([name, type]);
+			const reply = { Status: 0, AD: true };
+			if (type === 'MX') return { ...reply, ...mxAnswer('10 mx1.example.com.', '20 mx2.example.com.') };
+			if (type === 'NS') return { ...reply, ...nsAnswer('ns1.example.com.') };
+			if (type === 'TLSA' && name.includes('mx1')) return { ...reply, Answer: [{ name, type: 52, data: '3 1 1 ' + 'ab'.repeat(32) }] };
+			const records = {
+				'example.com': ['v=spf1 -all', 'third-party-site-verification=xyz'],
+				'_mta-sts.example.com': ['v=STSv1; id=first'],
+				'_smtp._tls.example.com': ['v=TLSRPTv1; rua=mailto:tls@example.com', 'v=TLSRPTv1; rua=mailto:reports@example.com'],
+				'_dmarc.example.com': ['v=DMARC1; p=reject; sp=reject; rua=mailto:d@example.com']
+			};
+			return type === 'TXT' ? { ...reply, ...txtAnswer(...(records[name] || [])) } : reply;
+		}
+	});
+	const policy = 'version: STSv1\nmode: testing\nmx: *.example.com\nmax_age: 86400';
+	const requests = [];
+	const result = await withMockFetch(() => runner('example.com', { policyText: policy }), async url => { requests.push(url); throw new Error(); });
+	assert.deepEqual(requests, []);
+	assert.equal(result.mta_sts.state, 'testing');
+	assert.equal(result.mta_sts.manual, true);
+	assert.equal(result.dane.state, 'partial');
+	assert.equal(lookups.filter(([, type]) => type === 'TLSA').length, 2);
+	assert.ok(result.meta.records.some(r => r.type === 'TLSA' && r.name === '_25._tcp.mx1.example.com'));
+	assert.deepEqual(result.score.checks.map(row => [row.protocol, row.deduction]), [
+		['MTA-STS', 3], ['DANE', 3], ['TLS-RPT', 0], ['NS', 2], ['DNSSEC', 3], ['TXT · TLS-RPT', 3]
+	]);
+	assert.equal(result.score.overall, 100 - 14 - 18);
+	const live = await withMockFetch(() => runner('example.com', { externalProbes: true, policyText: policy }), async url => {
+		if (String(url) === 'https://mta-sts.example.com/.well-known/mta-sts.txt') {
+			return new Response(policy.replace('testing', 'enforce'), { headers: { 'content-type': 'text/plain' } });
+		}
+		throw new Error();
+	});
+	assert.equal(live.mta_sts.state, 'enforce');
+	assert.ok(!live.mta_sts.manual);
+	assert.equal(live.score.overall, result.score.overall + 3);
+});
+
+test('DNS outages do not earn a perfect score or result in replacement records', async () => {
+	for (const dohQuery of [async () => ({ Status: 2 }), async () => { throw new Error('timeout'); }, async () => ({ Status: 0, TC: true })]) {
+		const result = await createRunner({ dohQuery })('example.com');
+		assert.equal(result.score.overall, null);
+		assert.equal(result.score.spf, null);
+		assert.ok(result.score.checks.every(row => row.deduction === 0));
+		assert.deepEqual(result.fixups.map(item => item.title), []);
+	}
 });

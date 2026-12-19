@@ -1,4 +1,4 @@
-import { evaluateAlignment } from './authentication-core.js?v=21';
+import { evaluateAlignment } from './authentication-core.js?v=22';
 
 export const MAX_MESSAGE_INPUT_BYTES = 1024 * 1024;
 export const MAX_HEADER_BYTES = 256 * 1024;

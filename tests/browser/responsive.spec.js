@@ -28,7 +28,7 @@ test('all public pages keep the monitor shell within responsive viewports', asyn
 			}));
 			expect(state.background, `${path} background at ${width}px`).toBe('rgb(14, 27, 50)');
 			expect(state.overflow, `${path} overflow at ${width}px`).toBeLessThanOrEqual(1);
-			expect(state.stylesheet, `${path} stylesheet at ${width}px`).toContain('styles.css?v=21');
+			expect(state.stylesheet, `${path} stylesheet at ${width}px`).toContain('styles.css?v=22');
 		}
 	}
 });
@@ -45,10 +45,12 @@ test('mobile landing keeps tools and every language accessible', async ({ page }
 		expect(box?.height || 0).toBeLessThan(48);
 	}
 
+	await expect(page.locator('#language-menu')).toBeVisible();
+	await expect(page.locator('.lang-btn')).toHaveCount(0);
+	await expect(page.locator('#language-menu option')).toHaveCount(LANGUAGES.length + 1);
 	for (const lang of LANGUAGES) {
-		await expect(page.locator(`[data-lang-choice="${lang}"]`)).toBeVisible();
+		await expect(page.locator('#language-menu option[value="' + lang + '"]')).toHaveAttribute('lang', lang);
 	}
-	await expect(page.locator('.lang-btn')).toHaveCount(LANGUAGES.length);
 
 	const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 	expect(horizontalOverflow).toBeLessThanOrEqual(1);
@@ -67,20 +69,21 @@ test('mobile landing keeps tools and every language accessible', async ({ page }
 });
 
 test('landing switches every locale without duplicated headings or overflow', async ({ page }) => {
-	for (const width of [1280, 390]) {
+	for (const width of [1280, 390, 320]) {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto('/index.html?lang=en');
 		await page.locator('.advanced-options > summary').click();
 		await page.locator('.form-notes > summary').click();
 
 		for (const lang of LANGUAGES) {
-			await page.locator(`[data-lang-choice="${lang}"]`).click();
+			await page.locator('#language-menu').selectOption(lang);
 			await expect(page.locator('html')).toHaveAttribute('lang', lang);
 			const copy = await page.evaluate(() => ({
 				pill: document.querySelector('.hero .pill')?.textContent?.trim() || '',
 				title: document.querySelector('.hero h1')?.textContent?.trim() || '',
 				formTitle: document.querySelector('.form-card h2')?.textContent?.trim() || '',
 				action: document.querySelector('#go-deep-btn')?.textContent?.trim() || '',
+				navOverflow: Math.max(...Array.from(document.querySelectorAll('.brand-tool-link'), link => link.scrollWidth - link.clientWidth)),
 				overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
 			}));
 
@@ -89,6 +92,7 @@ test('landing switches every locale without duplicated headings or overflow', as
 			expect(copy.title, `${lang} title at ${width}px`).not.toBe('');
 			expect(copy.formTitle, `${lang} form title at ${width}px`).not.toBe('');
 			expect(copy.action, `${lang} action at ${width}px`).not.toBe('');
+			expect(copy.navOverflow, lang + ' navigation at ' + width + 'px').toBeLessThanOrEqual(1);
 			expect(copy.overflow, `${lang} overflow at ${width}px`).toBeLessThanOrEqual(1);
 		}
 	}
@@ -107,7 +111,10 @@ test('beginner flow is direct and hides optional network and scan controls by de
 	await expect(page.locator('#subdomain-scan')).not.toBeVisible();
 	await expect(page.locator('#external-probes')).not.toBeVisible();
 
-	await advanced.locator('summary').click();
+	await advanced.locator(':scope > summary').click();
+	await expect(page.locator('#policy-text')).toBeHidden();
+	await page.locator('#policy-label').click();
+	await expect(page.locator('#policy-text')).toBeVisible();
 	await expect(page.locator('#subdomain-scan')).toBeVisible();
 	await expect(page.locator('#external-probes')).toBeVisible();
 });

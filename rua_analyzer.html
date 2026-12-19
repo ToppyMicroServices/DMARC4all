@@ -11,9 +11,9 @@
   <link rel="icon" type="image/png" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest?v=4">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="styles.css?v=21">
+  <link rel="stylesheet" href="styles.css?v=22">
   <script defer src="vendor/fast-xml-parser.min.js"></script>
-  <script type="module" src="rua_analyzer.js?v=21"></script>
+  <script type="module" src="rua_analyzer.js?v=22"></script>
 </head>
 <body>
   <div class="shell">
@@ -23,22 +23,10 @@
         <span class="brand-name">ToppyMicroServices</span>
       </a>
       <div class="brand-actions">
-        <nav class="lang-switch" aria-label="Language" data-tool-i18n-aria-label="lang.label">
-          <button type="button" class="lang-btn" data-lang-choice="ja" title="日本語" aria-label="日本語" aria-pressed="false">JA</button>
-          <button type="button" class="lang-btn" data-lang-choice="en" title="English" aria-label="English" aria-pressed="false">EN</button>
-          <button type="button" class="lang-btn" data-lang-choice="es" title="Español" aria-label="Español" aria-pressed="false">ES</button>
-          <button type="button" class="lang-btn" data-lang-choice="de" title="Deutsch" aria-label="Deutsch" aria-pressed="false">DE</button>
-          <button type="button" class="lang-btn" data-lang-choice="ko" title="한국어" aria-label="한국어" aria-pressed="false">KO</button>
-          <button type="button" class="lang-btn" data-lang-choice="vi" title="Tiếng Việt" aria-label="Tiếng Việt" aria-pressed="false">VI</button>
-          <button type="button" class="lang-btn" data-lang-choice="th" title="ไทย" aria-label="ไทย" aria-pressed="false">TH</button>
-          <button type="button" class="lang-btn" data-lang-choice="km" title="ភាសាខ្មែរ" aria-label="ភាសាខ្មែរ" aria-pressed="false">KM</button>
-          <button type="button" class="lang-btn" data-lang-choice="my" title="မြန်မာ" aria-label="မြန်မာ" aria-pressed="false">MY</button>
-          <button type="button" class="lang-btn" data-lang-choice="id" title="Bahasa Indonesia" aria-label="Bahasa Indonesia" aria-pressed="false">ID</button>
-          <button type="button" class="lang-btn" data-lang-choice="et" title="Eesti" aria-label="Eesti" aria-pressed="false">ET</button>
-          <button type="button" class="lang-btn" data-lang-choice="zh" title="中文" aria-label="中文" aria-pressed="false">ZH</button>
-          <button type="button" class="lang-btn" data-lang-choice="ru" title="Русский" aria-label="Русский" aria-pressed="false">RU</button>
-          <button type="button" class="lang-btn" data-lang-choice="bn" title="বাংলা" aria-label="বাংলা" aria-pressed="false">BN</button>
-        </nav>
+        <div class="language-control">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 12h18"/></svg>
+          <select id="language-menu" aria-label="Language"><option value="auto">Auto</option></select>
+        </div>
         <a class="brand-github" href="https://github.com/ToppyMicroServices/DMARC4all" target="_blank" rel="noopener" aria-label="GitHub">GitHub</a>
       </div>
     </div>
@@ -66,7 +54,7 @@
         </section>
       </section>
 
-      <p class="tiny muted rua-analyzer-back"><a href="index.html" data-tool-i18n="page.back">Back to DNS diagnosis</a> / <a href="rua_service.html" data-tool-i18n="page.service">RUA service overview</a> / <a href="tlsrpt_analyzer.html" lang="ja">TLS-RPT を日本語で読む（gzip・JSON）</a></p>
+      <p class="tiny muted rua-analyzer-back"><a href="index.html" data-tool-i18n="page.back">Back to DNS diagnosis</a> / <a href="rua_service.html" data-tool-i18n="page.service">RUA service overview</a> / <a href="tlsrpt_analyzer.html" data-tool-i18n="page.tls">TLS-RPT を日本語で読む</a></p>
     </main>
   </div>
 </body>

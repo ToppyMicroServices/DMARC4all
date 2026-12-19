@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import { assessEnforcementReadiness, buildPortableReport } from './portable-report.js?v=21';
-import { isExplicitNoMailProfile } from './diagnostics.js?v=21';
+import { assessEnforcementReadiness, buildPortableReport } from './portable-report.js?v=22';
+import { isExplicitNoMailProfile } from './diagnostics.js?v=22';
 
 export function createRenderer(deps) {
 	const {
@@ -120,8 +120,14 @@ export function createRenderer(deps) {
 		return mkFinding('low', okTitle, okDetail, '') + bodyHtml;
 	}
 
+	function describeCheck(check) {
+		return [t('transport.' + check.state), check.manual && t('transport.manual'), check.info, check.deduction ? '−' + check.deduction : ''].filter(Boolean).join(' · ');
+	}
+
 	function localizeScoreChip(chip) {
 		const value = String(chip || '');
+		if (/^(SPF|DKIM|DMARC): unknown$/.test(value)) return value.split(':')[0] + ' · ' + t('transport.unknown');
+		if (/^SPF:\d+$/.test(value)) return 'SPF ' + value.slice(4) + '/100';
 		if (value === 'SPF: missing') return `SPF: ${statusText('missing')}`;
 		if (value === 'SPF: multiple') return 'SPF ×2+';
 		if (value === 'no all') return `all: ${statusText('missing')}`;
@@ -138,6 +144,11 @@ export function createRenderer(deps) {
 		if (value === 'DKIM: missing') return `DKIM: ${statusText('missing')}`;
 		if (value === 'DKIM: ok') return `DKIM: ${statusText('ok')}`;
 		return value;
+	}
+
+	function chipWithDeduction(chip, score) {
+		const points = score?.deductions?.[chip];
+		return localizeScoreChip(chip) + (points ? ' · −' + points : '');
 	}
 
 	function formatTtl(ttl) {
@@ -190,14 +201,19 @@ export function createRenderer(deps) {
 		const noInboundMail = results && results.mailProvider && results.mailProvider.id === 'noInboundMail';
 		const explicitlyNoMailProfile = isExplicitNoMailProfile(results);
 		const sections = [
-			{ name: 'DMARC', status: (results.dmarc && results.dmarc.record) ? statusText('configured') : statusText('missing') },
-			{ name: 'SPF', status: (results.spf && results.spf.records && results.spf.records.length) ? `TXT ${results.spf.records.length}` : statusText('missing') },
+			{ name: 'DMARC', status: results.dmarc?.unavailable || results.source?.classification === 'unavailable' ? statusText('unverified') : (results.dmarc && results.dmarc.record) ? statusText('configured') : statusText('missing') },
+			{ name: 'SPF', status: results.spf?.unavailable ? statusText('unverified') : (results.spf && results.spf.records && results.spf.records.length) ? `TXT ${results.spf.records.length}` : statusText('missing') },
 			{ name: 'DKIM', status: explicitlyNoMailProfile ? t('mx.notApplicable') : (results.dkim && results.dkim.selectors && results.dkim.selectors.length) ? t('status.candidates').replace('{n}', String(results.dkim.selectors.length)) : statusText('unverified') },
 			{ name: 'BIMI', status: explicitlyNoMailProfile ? t('mx.notApplicable') : (results.bimi && results.bimi.record) ? statusText('configured') : statusText('optionalMissing') },
 			{ name: 'MX', status: (results.mx && results.mx.records && results.mx.records.length) ? `MX ${results.mx.records.length}` : statusText('none') },
-			{ name: 'MTA-STS / TLS-RPT', status: noInboundMail ? t('mx.notApplicable') : (results.mta_sts && results.mta_sts.record && results.mta_sts.tlsrpt) ? statusText('configured') : statusText('missing') }
+			...(noInboundMail ? [{ name: 'MTA-STS / DANE', status: t('mx.notApplicable') }] : []),
+			...(results.score?.checks || []).map(check => ({ name: check.protocol, status: describeCheck(check) }))
 		];
 		const sectionLines = sections.map((section) => `- ${section.name}: ${section.status}`);
+
+		for (const chip of results.score?.chips || []) {
+			if (results.score.deductions?.[chip]) sectionLines.push('- ' + chipWithDeduction(chip, results.score));
+		}
 
 		const records = (meta.records && Array.isArray(meta.records)) ? meta.records : [];
 		const recordLines = records.length
@@ -673,7 +689,8 @@ export function createRenderer(deps) {
 		const dkimOk = !!(results.dkim && Array.isArray(results.dkim.confirmedSelectors) && results.dkim.confirmedSelectors.length) && !hasIssueFinding(dkimBodyRaw);
 		const bimiOk = !!(results.bimi && results.bimi.record) && !hasIssueFinding(bimiBodyRaw);
 		const mxOk = !!(results.mx && results.mx.records && results.mx.records.length) && !hasIssueFinding(mxBodyRaw);
-		const mtaOk = !!(results.mta_sts && results.mta_sts.record && results.mta_sts.tlsrpt) && !hasIssueFinding(mtaBodyRaw);
+		const mtaOk = !results.mta_sts?.manual && results.mta_sts?.state === 'enforce' && results.dane?.state === 'validated'
+			&& results.mta_sts?.reporting === 'present' && !hasIssueFinding(mtaBodyRaw);
 		const dnsHostOk = !!(results.dnsHosting && results.dnsHosting.provider) && !hasIssueFinding(dnsHostBodyRaw);
 		const registrarOk = !!(results.registrar && (results.registrar.registrar || (results.registrar.nameservers && results.registrar.nameservers.length))) && !hasIssueFinding(registrarBodyRaw);
 		const caaOk = !!(results.caa && results.caa.records && results.caa.records.length) && !hasIssueFinding(caaBodyRaw);
@@ -703,18 +720,18 @@ export function createRenderer(deps) {
 			: (results.registrar && (results.registrar.registrar || (results.registrar.nameservers && results.registrar.nameservers.length)))
 			? t('status.ok')
 			: t('status.unavailableUnknown');
-		const mtaStatus = results.mailProvider && results.mailProvider.id === 'noInboundMail'
-			? t('mx.notApplicable')
-			: (results.mta_sts && results.mta_sts.record && results.mta_sts.tlsrpt)
-			? statusText('configured')
-			: (results.mta_sts && results.mta_sts.record)
-				? statusText('partial')
-				: statusText('missing');
-
-		const overall = (results.score && typeof results.score.overall === 'number') ? results.score.overall : 0;
-		const scoreCls = classifyScore(overall);
+		const mtaStatus = results.mx?.isNullMx ? t('mx.notApplicable') : mtaOk ? statusText('configured') : statusText('unverified');
+		const checks = results.score?.checks || [];
+		const dnsHtml = checks.map(check => {
+			const state = check.deduction ? 'deduct' : !check.manual && ['enforce', 'validated', 'present'].includes(check.state) ? 'verified' : 'review';
+			const attributes = ' data-dns-check="' + esc(check.protocol) + '" data-dns-state="' + esc(check.state)
+				+ '" data-deduction="' + esc(String(check.deduction)) + '" data-manual="' + Boolean(check.manual) + '"';
+			return '<li class="' + state + '"' + attributes + '><strong>' + esc(check.protocol) + '</strong> <span>' + esc(describeCheck(check)) + '</span></li>';
+		}).join('');
+		const overall = results.score?.overall ?? '—';
+		const scoreCls = overall === '—' ? 'warn' : classifyScore(overall);
 		const chips = (results.score && Array.isArray(results.score.chips)) ? results.score.chips : [];
-		const chipHtml = chips.slice(0, 10).map((chip) => `<span class="score-chip">${esc(localizeScoreChip(chip))}</span>`).join('');
+		const chipHtml = chips.map(chip => '<span class="score-chip">' + esc(chipWithDeduction(chip, results.score)) + '</span>').join('');
 
 		const top = (results.priority && Array.isArray(results.priority)) ? results.priority : [];
 		const topSorted = top
@@ -779,6 +796,7 @@ export function createRenderer(deps) {
 				<div class="score-number ${esc(scoreCls)}">${esc(overall)}</div>
 			</div>
 			<div class="score-breakdown">${chipHtml}</div>
+			${dnsHtml ? '<ul class="dns-scores">' + dnsHtml + '</ul>' : ''}
 			${trustHtml}
 			${readinessHtml}
 			${providerHtml}
@@ -789,8 +807,8 @@ export function createRenderer(deps) {
 				${err}
 			</div>
 			<div class="grid two mt-12 report-grid">
-				${mkSection('DMARC', results.dmarc && results.dmarc.record ? statusText('configured') : statusText('missing'), dmarcBody)}
-				${mkSection('SPF', (results.spf && results.spf.records && results.spf.records.length) ? `TXT ${results.spf.records.length}` : statusText('missing'), spfBody)}
+				${mkSection('DMARC', results.dmarc?.unavailable || results.source?.classification === 'unavailable' ? statusText('unverified') : results.dmarc && results.dmarc.record ? statusText('configured') : statusText('missing'), dmarcBody)}
+				${mkSection('SPF', results.spf?.unavailable ? statusText('unverified') : (results.spf && results.spf.records && results.spf.records.length) ? `TXT ${results.spf.records.length}` : statusText('missing'), spfBody)}
 				${mkSection(
 					'DKIM',
 					explicitlyNoMailProfile
@@ -802,7 +820,7 @@ export function createRenderer(deps) {
 				)}
 				${mkSection('BIMI', explicitlyNoMailProfile ? t('mx.notApplicable') : (results.bimi && results.bimi.record) ? statusText('configured') : statusText('optionalMissing'), bimiBody)}
 				${mkSection('MX', (results.mx && results.mx.records && results.mx.records.length) ? `MX ${results.mx.records.length}` : statusText('none'), mxBody)}
-				${mkSection('MTA-STS / TLS-RPT', mtaStatus, mtaBody)}
+				${mkSection('MTA-STS / DANE / TLS-RPT', mtaStatus, mtaBody)}
 				${mkSection(t('section.dnsHosting'), dnsHostStatus, dnsHostBody)}
 				${mkSection(t('section.registrar'), registrarStatus, registrarBody)}
 				${mkSection('CAA', (results.caa && results.caa.records && results.caa.records.length) ? statusText('configured') : statusText('optionalNone'), caaBody)}

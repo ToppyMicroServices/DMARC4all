@@ -1,4 +1,4 @@
-import { LANG_STORAGE_KEY, SUPPORTED_LANGS } from './i18n.js?v=21';
+import { currentLanguage, syncLanguageLinks } from './language.js?v=22';
 
 const MESSAGES = {
 	ja: ['DMARC4all オフライン', 'オフライン', 'ライブ診断には接続が必要です', 'アプリ画面はオフラインでも開けますが、DNS照会と、明示的に有効化したRDAP／HTTPS参照チェックにはネットワーク接続が必要です。', 'クイック診断を開く', 'RUAガイドを開く'],
@@ -14,17 +14,11 @@ const MESSAGES = {
 	et: ['DMARC4all võrguühenduseta', 'Võrguühenduseta', 'Reaalajas kontroll vajab ühendust', 'Rakenduse kest avaneb võrguühenduseta, kuid DNS-päringud ja sõnaselgelt lubatud RDAP-/HTTPS-viitekontrollid vajavad võrguühendust.', 'Ava kiirkontroll', 'Ava RUA juhend'],
 	zh: ['DMARC4all 离线', '离线', '实时检查需要网络连接', '应用界面可离线打开，但DNS查询以及明确启用的RDAP/HTTPS参考检查需要网络连接。', '打开快速检查', '打开RUA指南'],
 	ru: ['DMARC4all без сети', 'Нет сети', 'Для проверки в реальном времени требуется подключение', 'Интерфейс приложения доступен без сети, но для DNS-запросов и явно включённых справочных проверок RDAP/HTTPS требуется подключение.', 'Открыть быструю проверку', 'Открыть руководство RUA'],
-	bn: ['DMARC4all offline', 'Offline', 'Live পরীক্ষার জন্য connection দরকার', 'App offline-এ খোলে, কিন্তু DNS query এবং স্পষ্টভাবে চালু করা RDAP/HTTPS reference check-এর জন্য network দরকার।', 'দ্রুত পরীক্ষা খুলুন', 'RUA guide খুলুন']
+	bn: ['DMARC4all অফলাইনে', 'অফলাইন', 'বর্তমান সেটিংস যাচাই করতে ইন্টারনেট সংযোগ প্রয়োজন', 'অ্যাপটি অফলাইনে খোলা যায়। DNS অনুসন্ধান এবং আপনার চালু করা RDAP ও HTTPS যাচাইয়ের জন্য ইন্টারনেট সংযোগ প্রয়োজন।', 'দ্রুত যাচাই করুন', 'RUA নির্দেশিকা খুলুন']
 };
 
 const KEYS = ['documentTitle', 'eyebrow', 'title', 'body', 'quickCheck', 'ruaGuide'];
-let saved = '';
-try { saved = localStorage.getItem(LANG_STORAGE_KEY) || ''; } catch { /* storage can be unavailable */ }
-const query = new URLSearchParams(location.search).get('lang') || '';
-const browser = String(navigator.language || '').slice(0, 2).toLowerCase();
-const lang = [query, saved, browser, document.documentElement.lang]
-	.map((value) => String(value || '').slice(0, 2).toLowerCase())
-	.find((value) => SUPPORTED_LANGS.includes(value)) || 'en';
+const { lang } = currentLanguage();
 const dictionary = Object.fromEntries(KEYS.map((key, index) => [key, MESSAGES[lang][index]]));
 
 document.documentElement.lang = lang;
@@ -32,8 +26,4 @@ document.title = dictionary.documentTitle;
 for (const node of document.querySelectorAll('[data-offline-i18n]')) {
 	node.textContent = dictionary[node.getAttribute('data-offline-i18n')] || '';
 }
-for (const anchor of document.querySelectorAll('a[href]')) {
-	const url = new URL(anchor.getAttribute('href'), location.href);
-	url.searchParams.set('lang', lang);
-	anchor.setAttribute('href', `${url.pathname.split('/').pop()}${url.search}${url.hash}`);
-}
+syncLanguageLinks();

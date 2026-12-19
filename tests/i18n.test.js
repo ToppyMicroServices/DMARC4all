@@ -96,14 +96,15 @@ test('initialLang prefers the lang query parameter over storage and browser sett
 	});
 });
 
-test('initialLang falls back to the document language when no query is present', () => {
+test('initialLang respects manual choice, then browser preferences over static HTML', () => {
 	const fakeWindow = {
 		location: { search: '' },
 		document: { documentElement: { lang: 'zh-CN' } }
 	};
 	withNavigator({ languages: ['de-DE'], language: 'de-DE' }, () => {
 		const i18n = createI18n({ I18N: { ja: {}, en: {}, zh: {} }, window: fakeWindow });
-		assert.equal(i18n.initialLang(''), 'zh');
+		assert.equal(i18n.initialLang('zh'), 'zh');
+		assert.equal(i18n.initialLang(''), 'de');
 	});
 });
 
@@ -149,7 +150,7 @@ test('landing keeps the primary flow direct and caveats inside form notes', () =
 		assert.doesNotMatch(html, /data-i18n="form\.(?:disclaimer|privacyFirst|note|enterpriseNote)"/, `${file} leads with a caveat`);
 		assert.doesNotMatch(html, /id="consent"/, `${file} repeats the diagnosis action as a consent checkbox`);
 		assert.match(html, /<details class="form-notes">/, `${file} must retain collapsed usage notes`);
-		assert.doesNotMatch(html, /data-i18n="hero\.tagline"/, `${file} repeats the hero description`);
+		assert.equal((html.match(/data-i18n="hero\.tagline"/g) || []).length, 1, `${file} repeats the hero description`);
 		assert.doesNotMatch(html, /class="form-card-copy"/, `${file} repeats the score explanation before results`);
 	}
 	const publicHtml = fs.readFileSync(path.join(PROJECT_ROOT, 'index.html'), 'utf8');
@@ -208,9 +209,8 @@ test('every localized public page exposes Bangla and preserves its entry point',
 	];
 	for (const page of pages) {
 		const html = fs.readFileSync(path.join(PROJECT_ROOT, page), 'utf8');
-		const choices = [...html.matchAll(/data-lang-choice="([a-z]{2})"/g)].map((match) => match[1]).sort();
-		assert.deepEqual(choices, [...SUPPORTED_LANGS].sort(), `${page} language choices`);
-		assert.match(html, /data-lang-choice="bn"[^>]+title="বাংলা"/, `${page} Bangla label`);
+		assert.match(html, /id="language-menu"/);
+		assert.doesNotMatch(html, /data-lang-choice=/);
 	}
 
 	const sitemap = fs.readFileSync(path.join(PROJECT_ROOT, 'sitemap.xml'), 'utf8');

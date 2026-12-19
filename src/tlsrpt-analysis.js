@@ -3,10 +3,15 @@ const MiB = 1024 * 1024;
 const maxInput = 5 * MiB;
 const maxOutput = 10 * MiB;
 
-export class ReportError extends Error {}
+export class ReportError extends Error {
+	constructor(message, code = 'bad') {
+		super(message);
+		this.code = code;
+	}
+}
 
-function requireValue(ok, message = 'TLS-RPT の形式を確認してください。必要な項目がないか、値が正しくありません。') {
-	if (!ok) throw new ReportError(message);
+function requireValue(ok, message = 'TLS-RPT の形式を確認してください。必要な項目がないか、値が正しくありません。', code) {
+	if (!ok) throw new ReportError(message, code);
 }
 
 function text(value, max = 1024) {
@@ -39,7 +44,7 @@ export function analyzeReport(report) {
 	const policies = report?.policies;
 	requireValue(Array.isArray(policies) && policies.length > 0,
 		'TLS-RPT の集計データが見つかりません。メールに添付された JSON または gzip を選んでください。');
-	requireValue(policies.length <= 100, 'ポリシーの上限は 100 件です。');
+	requireValue(policies.length <= 100, 'ポリシーの上限は 100 件です。', 'size');
 	const start = timestamp(report['date-range']?.['start-datetime']);
 	const end = timestamp(report['date-range']?.['end-datetime']);
 	requireValue(start <= end, '集計期間の開始と終了が逆になっています。');
@@ -59,7 +64,7 @@ export function analyzeReport(report) {
 		const errors = entry['failure-details'] ?? [];
 		requireValue(Array.isArray(errors));
 		totalDetails += errors.length;
-		requireValue(totalDetails <= 10000, '失敗の詳細は合計 10,000 件まで表示できます。');
+		requireValue(totalDetails <= 10000, '失敗の詳細は合計 10,000 件まで表示できます。', 'size');
 		for (const detail of errors) {
 			text(detail?.['result-type'], 128);
 			count(detail['failed-session-count']);
@@ -98,7 +103,7 @@ async function decompress(bytes) {
 			size += value.byteLength;
 			if (size > maxOutput) {
 				await reader.cancel();
-				throw new ReportError('展開後の容量が 10 MiB を超えたため中止しました。');
+				throw new ReportError('展開後の容量が 10 MiB を超えたため中止しました。', 'size');
 			}
 			chunks.push(value);
 		}
@@ -119,12 +124,12 @@ async function decompress(bytes) {
 
 export async function readReport(file) {
 	requireValue(file.size > 0, '空のファイルです。元の添付ファイルを選んでください。');
-	requireValue(file.size <= maxInput, '読み込めるファイルは 5 MiB までです。');
+	requireValue(file.size <= maxInput, '読み込めるファイルは 5 MiB までです。', 'size');
 	return readBytes(new Uint8Array(await file.arrayBuffer()));
 }
 
 export async function readBytes(input) {
-	requireValue(input.byteLength <= maxInput, '読み込めるデータは 5 MiB までです。');
+	requireValue(input.byteLength <= maxInput, '読み込めるデータは 5 MiB までです。', 'size');
 	const gzip = input[0] === 0x1f && input[1] === 0x8b;
 	const bytes = gzip ? await decompress(input) : input;
 	let json;
@@ -133,7 +138,7 @@ export async function readBytes(input) {
 	} catch {
 		throw new ReportError('UTF-8 の JSON を読み込めません。元の JSON または gzip を選んでください。');
 	}
-	requireValue(!json.trimStart().startsWith('<'), 'XML や HTML は対象外です。DMARC の XML は RUA 解析で開けます。');
+	requireValue(!json.trimStart().startsWith('<'), 'XML や HTML は対象外です。DMARC の XML は RUA 解析で開けます。', 'xml');
 	let report;
 	try {
 		report = JSON.parse(json);

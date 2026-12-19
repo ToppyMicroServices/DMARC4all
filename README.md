@@ -1,14 +1,16 @@
-# Toppy's DMARC4all (DNS / Email Auth Quick Check)
+# DMARC4all
 
-Browser-only tool to quickly inspect a domain’s email authentication posture (DMARC/SPF/DKIM, plus related checks). The default diagnosis uses **public DNS only**; public RDAP and HTTPS reference checks require an explicit opt-in.
+[Check a domain](https://dmarc4all.toppymicros.com/) · [Read a TLS report](https://dmarc4all.toppymicros.com/tlsrpt_analyzer) · [Read a DMARC report](https://dmarc4all.toppymicros.com/rua_analyzer) · [日本語で診断](https://dmarc4all.toppymicros.com/?lang=ja)
 
-This repo is a static site (HTML/CSS/JS). The public site runs on Cloudflare Workers Static Assets. You can also run it locally or publish it via GitHub Pages.
+DMARC4all checks public DNS for email authentication and transport settings. Enter a domain to see the records, the reasons behind the score and suggested next steps. You can also open mail headers and aggregate reports locally in the browser. The report readers work without running a DNS check.
 
-It also includes a DMARC RUA service description page and an operational workflow for managing the required external-destination authorization TXT records on Cloudflare.
+The default check uses only the selected DNS resolver. The public site offers optional HTTPS and RDAP checks. The enterprise build keeps these off. Cloudflare Workers Static Assets serves the public site from this repository.
 
-## Branch / Release Policy
+The interface uses the first supported browser language, falling back to English. Choose a language from the globe menu to save a preference, or choose **Auto** to clear it. A link such as [the Japanese TLS reader](https://dmarc4all.toppymicros.com/tlsrpt_analyzer?lang=ja) overrides that preference for the visit. Fourteen languages are available.
 
-- Public repo: `main` is the only production branch.
+## Releases and deployment
+
+- Pushes to main deploy to Cloudflare after the required tests pass. See [Cloudflare production](#cloudflare-production-site).
 - GitHub Pages deploys from `main` via `.github/workflows/pages.yml`.
 - Releases are cut from `main` using annotated tags (for example: `v0.1.0`); pushing a version tag starts the Release workflow.
 - Keep non-public or experimental work in a separate private remote/repo instead of a public `develop` branch.
@@ -26,15 +28,38 @@ It also includes a DMARC RUA service description page and an operational workflo
 - Optional: BIMI lookup (`_bimi.<domain>`), parses `l=` (logo URL) and `a=`; retrieving those HTTPS resources requires public-build opt-in
 - MTA-STS / TLS-RPT, MX, CAA, DNSSEC indicators, plus opt-in lightweight HTTPS reference probes in the public build
 - Installable PWA shell for repeat use on desktop/mobile
-- Multi-language UI (language selector)
 
-## TLS-RPT reader (日本語)
+## How the browser score works
 
-[日本語の TLS-RPT 解析画面](https://dmarc4all.toppymicros.com/tlsrpt_analyzer)で、元のメールに添付された .json.gz または .json を選びます。ファイルはブラウザ内で処理します（入力 5 MiB、展開後 10 MiB）。集計は接続単位です。個別のメールの配送結果は分かりません。
+The score starts at 100 and stops at zero. The weights are product choices. Review each result before changing DNS, especially when a check is marked unverified. If all three primary authentication lookups fail, the overall score is unavailable.
+
+| Check | Points deducted |
+| --- | --- |
+| DMARC | 35 for no policy, 15 for none, 6 for quarantine or 10 for an undetermined policy on a published record. A missing reporting address costs 5 and a missing subdomain policy costs 2. |
+| SPF | One quarter of the gap between the SPF score and 100, rounded to the nearest point. |
+| DKIM | 18 if no usable key is confirmed among the checked selectors. Other selectors may exist. |
+| MTA-STS | 5 for missing or invalid configuration, mode none, an observed HTTP failure or an enforce policy that misses an MX host. Testing costs 3. |
+| DANE for SMTP | 5 if no checked MX has a usable TLSA record and each lookup confirms a missing or invalid record. Partial coverage costs 3. |
+| TXT consistency | 3 per affected purpose, once per check. Examples include a second policy at the same DNS name, conflicting fields and a missing MTA-STS ID. A failure already charged as a missing or invalid control is listed once without another penalty. |
+| MX | 3 for no MX, 4 for malformed MX syntax or 25 for a conflicting Null MX. |
+| TLS-RPT | 2 for a missing reporting record. |
+| DNSSEC and NS | 3 for an authenticated absence of DS at a zone with its own NS records. A single distinct NS costs 2. |
+
+A valid Null MX exempts inbound transport and reporting checks. A deliberate no-mail profile also exempts DKIM and the DMARC reporting and subdomain deductions. Optional CAA and BIMI records can be absent without affecting the score. TXT chunks within one record are joined. Site verification tokens, unrelated TXT records, multiple reporting addresses and different DKIM selectors can coexist.
+
+- [MTA-STS](https://www.rfc-editor.org/rfc/rfc8461.html) publishes the mode in an HTTPS policy. A TXT record alone leaves the mode unverified. Enable the optional public check or paste the policy under **Advanced settings**. A pasted policy is labeled as manual and cannot verify that it is published. It cannot override a readable HTTPS response.
+- [SMTP DANE](https://www.rfc-editor.org/rfc/rfc7672.html) has no testing or enforce switch. The browser checks MX and TLSA records for up to 12 distinct MX hosts, including backups. It uses the resolver’s DNSSEC validation signal for both. It does not contact SMTP servers or match live certificates.
+- Timeouts, missing validation evidence and browser restrictions such as CORS leave the affected check unverified without a deduction. A high score can include unverified items. The score and the DMARC enforcement readiness assessment serve separate purposes.
+
+## TLS-RPT reader
+
+Open a JSON or gzip report directly in the [reader](https://dmarc4all.toppymicros.com/tlsrpt_analyzer). The size limit is 5 MiB on input and 10 MiB after decompression. Counts describe connections across a reporting period. They cannot confirm delivery or encryption for a specific email.
+
+[日本語の TLS-RPT 解析画面](https://dmarc4all.toppymicros.com/tlsrpt_analyzer?lang=ja)で、元のメールに添付された .json.gz または .json を選びます。ファイルはブラウザ内で処理します（入力 5 MiB、展開後 10 MiB）。集計は接続単位です。個別のメールの配送結果は分かりません。
 
 返信や転送で gzip が文字化けした場合は「文字化けした本文から復元」に件名と引用部分だけを貼ります。集計日は Report-ID の UTC 日付です。次回からは元のファイルをそのまま添付してください。
 
-The quote reader also accepts JSON and Base64 gzip. Damaged-text recovery is deliberately limited to Google's compact single-domain, single-day no-policy-found summary with zero failures and 0–99,999 successes. It checks the complete visible byte sequence of the recompressed candidate and all four CRC bytes, rejects ambiguity and reopens the gzip. A mismatch cannot establish any result. CRC32 does not authenticate a sender. Original attachments also support MTA-STS and TLSA reports, including failures.
+If a forwarded message contains garbled text, use the original attachment whenever possible. The quote reader also accepts JSON and Base64 gzip. Damaged-text recovery is deliberately limited to Google's compact single-domain, single-day no-policy-found summary with zero failures and 0–99,999 successes. It checks the complete visible byte sequence of the recompressed candidate and all four CRC bytes, rejects ambiguity and reopens the gzip. A mismatch cannot establish any result. CRC32 does not authenticate a sender. Original attachments also support MTA-STS and TLSA reports, including failures.
 
 ## Privacy / Safety
 

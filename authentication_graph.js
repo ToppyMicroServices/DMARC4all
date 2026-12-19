@@ -1,8 +1,7 @@
-import { MAX_GRAPH_INPUTS, buildAuthenticationGraph } from './src/authentication-graph.js?v=21';
-import { AUTHENTICATION_GRAPH_MESSAGES, authenticationGraphErrorKey } from './src/authentication-graph-i18n.js?v=21';
-import { LANG_STORAGE_KEY } from './src/i18n.js?v=21';
-import { registerPwa } from './src/pwa.js?v=21';
-import { createToolI18n } from './src/tool-i18n.js?v=21';
+import { MAX_GRAPH_INPUTS, buildAuthenticationGraph } from './src/authentication-graph.js?v=22';
+import { AUTHENTICATION_GRAPH_MESSAGES, authenticationGraphErrorKey } from './src/authentication-graph-i18n.js?v=22';
+import { registerPwa } from './src/pwa.js?v=22';
+import { createToolI18n } from './src/tool-i18n.js?v=22';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const form = document.getElementById('authentication-graph-form');
@@ -14,33 +13,12 @@ const result = document.getElementById('authentication-graph-result');
 const submit = document.getElementById('authentication-graph-submit');
 const MAX_GRAPH_INPUT_BYTES = 2 * 1024 * 1024;
 const t = createToolI18n(AUTHENTICATION_GRAPH_MESSAGES);
-const language = document.documentElement.lang;
 let building = false;
 
 registerPwa();
 
 const description = document.getElementById('authentication-graph-description');
 if (description) description.setAttribute('content', t('page.description'));
-
-for (const button of document.querySelectorAll('[data-lang-choice]')) {
-	const selected = button.getAttribute('data-lang-choice') === language;
-	button.classList.toggle('active', selected);
-	button.setAttribute('aria-pressed', String(selected));
-	button.addEventListener('click', () => {
-		const nextLanguage = button.getAttribute('data-lang-choice');
-		try { localStorage.setItem(LANG_STORAGE_KEY, nextLanguage); } catch { /* storage can be unavailable */ }
-		const url = new URL(location.href);
-		url.searchParams.set('lang', nextLanguage);
-		location.assign(url.href);
-	});
-}
-
-for (const link of document.querySelectorAll('a[href]')) {
-	const url = new URL(link.getAttribute('href'), location.href);
-	if (url.origin !== location.origin || !['http:', 'https:'].includes(url.protocol)) continue;
-	url.searchParams.set('lang', language);
-	link.setAttribute('href', url.href);
-}
 
 const exampleInput = {
 	domain: 'example.com',

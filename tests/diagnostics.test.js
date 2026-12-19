@@ -434,7 +434,7 @@ test('computeOverallScore penalizes missing email auth controls', () => {
 		mta_sts: { record: '', tlsrpt: '' }
 	});
 
-	assert.equal(result.score, 31);
+	assert.equal(result.score, 27);
 	assert.equal(result.spfScore, 40);
 	assert.ok(result.chips.includes('DMARC: missing'));
 	assert.ok(result.chips.includes('DKIM: missing'));

@@ -1,10 +1,9 @@
-import { Gunzip, unzipSync } from './vendor/fflate.browser.js?v=21';
-import { assessEnforcementReadiness, readinessEvidenceFromDiagnosis } from './src/authentication-core.js?v=21';
-import { LANG_STORAGE_KEY, SUPPORTED_LANGS } from './src/i18n.js?v=21';
-import { downloadJson } from './src/local-export.js?v=21';
-import { registerPwa } from './src/pwa.js?v=21';
-import { RUA_ANALYZER_MESSAGES } from './src/rua-analyzer-i18n.js?v=21';
-import { createToolI18n } from './src/tool-i18n.js?v=21';
+import { Gunzip, unzipSync } from './vendor/fflate.browser.js?v=22';
+import { assessEnforcementReadiness, readinessEvidenceFromDiagnosis } from './src/authentication-core.js?v=22';
+import { downloadJson } from './src/local-export.js?v=22';
+import { registerPwa } from './src/pwa.js?v=22';
+import { RUA_ANALYZER_MESSAGES } from './src/rua-analyzer-i18n.js?v=22';
+import { createToolI18n } from './src/tool-i18n.js?v=22';
 import {
 	MAX_RUA_FILES,
 	MAX_RUA_TOTAL_INPUT_BYTES,
@@ -12,7 +11,7 @@ import {
 	parseRuaInputs,
 	rankRuaFailureContributors,
 	summarizeRuaReports
-} from './src/rua-analysis.js?v=21';
+} from './src/rua-analysis.js?v=22';
 
 const form = document.getElementById('rua-analysis-form');
 const filesInput = document.getElementById('rua-analysis-files');
@@ -33,33 +32,7 @@ function initializeLocalizedPage() {
 	document.title = t('page.documentTitle');
 	const description = document.querySelector('meta[name="description"]');
 	if (description) description.setAttribute('content', t('page.description'));
-	const language = document.documentElement.lang;
-	for (const button of document.querySelectorAll('[data-lang-choice]')) {
-		const active = button.getAttribute('data-lang-choice') === language;
-		button.classList.toggle('active', active);
-		button.setAttribute('aria-pressed', String(active));
-		button.addEventListener('click', () => {
-			const nextLanguage = button.getAttribute('data-lang-choice');
-			if (!SUPPORTED_LANGS.includes(nextLanguage)) return;
-			try { localStorage.setItem(LANG_STORAGE_KEY, nextLanguage); } catch { /* selection still applies after navigation */ }
-			const url = new URL(location.href);
-			url.searchParams.set('lang', nextLanguage);
-			location.assign(url.href);
-		});
-	}
-	const activeButton = document.querySelector('.lang-btn.active');
-	const switcher = activeButton && activeButton.closest('.lang-switch');
-	if (switcher && switcher.scrollWidth > switcher.clientWidth) {
-		switcher.scrollLeft = Math.max(0, activeButton.offsetLeft - ((switcher.clientWidth - activeButton.offsetWidth) / 2));
-	}
-	for (const anchor of document.querySelectorAll('a[href]')) {
-		const raw = anchor.getAttribute('href');
-		if (!raw || raw.startsWith('#')) continue;
-		const url = new URL(raw, location.href);
-		if (url.origin !== location.origin) continue;
-		url.searchParams.set('lang', language);
-		anchor.setAttribute('href', `${url.pathname.split('/').pop()}${url.search}${url.hash}`);
-	}
+
 }
 
 initializeLocalizedPage();

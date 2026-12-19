@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-export const LANG_STORAGE_KEY = 'toppy-lang';
-export const SUPPORTED_LANGS = ['ja', 'en', 'vi', 'th', 'km', 'my', 'id', 'et', 'zh', 'ru', 'es', 'de', 'ko', 'bn'];
+import { resolveLanguage, SUPPORTED_LANGS } from './language.js?v=22';
+export { LANG_STORAGE_KEY, SUPPORTED_LANGS } from './language.js?v=22';
 
 export function createI18n(options = {}) {
 	const browserWindow = options.window || (typeof window !== 'undefined' ? window : globalThis.window);
@@ -95,33 +95,12 @@ export function createI18n(options = {}) {
 	}
 
 	function detectLang() {
-		const nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-		const prefix = String(nav || '').slice(0, 2).toLowerCase();
-		if (SUPPORTED_LANGS.includes(prefix)) return prefix;
-		return 'ja';
+		return resolveLanguage().lang;
 	}
 
-	function langFromQuery() {
-		try {
-			const params = new URLSearchParams(browserWindow?.location?.search || '');
-			const lang = String(params.get('lang') || '').trim().toLowerCase();
-			return SUPPORTED_LANGS.includes(lang) ? lang : '';
-		} catch {
-			return '';
-		}
-	}
-
-	function langFromDocument() {
-		const lang = String(browserWindow?.document?.documentElement?.lang || '').trim().toLowerCase();
-		const prefix = lang.slice(0, 2);
-		return SUPPORTED_LANGS.includes(prefix) ? prefix : '';
-	}
-
-	function initialLang(savedLang = '') {
-		return langFromQuery()
-			|| langFromDocument()
-			|| (SUPPORTED_LANGS.includes(savedLang) ? savedLang : '')
-			|| detectLang();
+	function initialLang(saved = '') {
+		const query = new URLSearchParams(browserWindow?.location?.search || '').get('lang');
+		return resolveLanguage({ query, saved }).lang;
 	}
 
 	function setLang(lang) {

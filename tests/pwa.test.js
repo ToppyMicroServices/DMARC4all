@@ -224,7 +224,7 @@ test('manifest provides installable PNG icons and the service worker precaches t
 		assert.equal(png.readUInt32BE(20), expectedSize);
 	}
 
-	assert.match(serviceWorker, /const CACHE_VERSION = 'v32';/);
+	assert.match(serviceWorker, /const CACHE_VERSION = 'v33';/);
 });
 
 test('release assets bypass an older shell cache before diagnostics are enabled', async () => {
@@ -235,19 +235,19 @@ test('release assets bypass an older shell cache before diagnostics are enabled'
 	const serviceWorker = await readText('sw.js');
 
 	assert.match(index, /href="manifest\.webmanifest\?v=4"/);
-	assert.match(index, /href="styles\.css\?v=21"/);
-	assert.match(index, /src="app\.js\?v=21"/);
+	assert.match(index, /href="styles\.css\?v=22"/);
+	assert.match(index, /src="app\.js\?v=22"/);
 	assert.match(index, /id="external-probes"[^>]*disabled/);
 	assert.match(index, /id="go-deep-btn"[^>]*disabled/);
-	assert.match(enterprise, /src="app\.js\?v=21"/);
+	assert.match(enterprise, /src="app\.js\?v=22"/);
 	assert.match(enterprise, /id="go-deep-btn"[^>]*disabled/);
 	assert.doesNotMatch(index, /src="i18n\/[^"?]+\.js"/);
-	assert.match(app, /from '\.\/src\/pwa\.js\?v=21'/);
-	assert.match(app, /import '\.\/src\/core\.js\?v=21'/);
+	assert.match(app, /from '\.\/src\/pwa\.js\?v=22'/);
+	assert.match(app, /import '\.\/src\/core\.js\?v=22'/);
 	assert.match(core, /externalProbes\.disabled = false/);
 	assert.match(core, /goDeepBtn\.disabled = diagnosisInProgress/);
-	assert.match(serviceWorker, /'\/app\.js\?v=21'/);
-	assert.match(serviceWorker, /'\/styles\.css\?v=21'/);
+	assert.match(serviceWorker, /'\/app\.js\?v=22'/);
+	assert.match(serviceWorker, /'\/styles\.css\?v=22'/);
 });
 
 test('all versioned page assets and module imports match the release cache generation', async () => {
@@ -303,7 +303,7 @@ test('all versioned page assets and module imports match the release cache gener
 	for (const file of moduleFiles) {
 		const source = await readText(file);
 		for (const match of source.matchAll(/(?:from\s+|import\s+)['"](\.[^'"]+\.js(?:\?[^'"]*)?)['"]/g)) {
-			assert.match(match[1], /\?v=21$/, `${file} import ${match[1]} must bypass an older worker cache`);
+			assert.match(match[1], /\?v=22$/, `${file} import ${match[1]} must bypass an older worker cache`);
 		}
 	}
 });
@@ -339,7 +339,7 @@ test('a versioned runtime cache miss prefers the network over a queryless asset'
 	});
 	let responsePromise;
 	listeners.fetch({
-		request: { method: 'GET', mode: 'cors', url: 'https://dmarc4all.toppymicros.com/app.js?v=21' },
+		request: { method: 'GET', mode: 'cors', url: 'https://dmarc4all.toppymicros.com/app.js?v=22' },
 		respondWith(value) { responsePromise = value; },
 		waitUntil() {}
 	});
@@ -374,7 +374,7 @@ test('a cached runtime response keeps its background refresh alive', async () =>
 	let responsePromise;
 	let refreshPromise;
 	listeners.fetch({
-		request: { method: 'GET', mode: 'cors', url: 'https://dmarc4all.toppymicros.com/app.js?v=21' },
+		request: { method: 'GET', mode: 'cors', url: 'https://dmarc4all.toppymicros.com/app.js?v=22' },
 		respondWith(value) { responsePromise = value; },
 		waitUntil(value) { refreshPromise = value; }
 	});
@@ -411,7 +411,7 @@ test('a versioned runtime asset fails closed when its exact version is unavailab
 	});
 	let responsePromise;
 	listeners.fetch({
-		request: { method: 'GET', mode: 'cors', url: 'https://dmarc4all.toppymicros.com/app.js?v=21' },
+		request: { method: 'GET', mode: 'cors', url: 'https://dmarc4all.toppymicros.com/app.js?v=22' },
 		respondWith(value) { responsePromise = value; },
 		waitUntil() {}
 	});
@@ -472,7 +472,7 @@ test('runtime error responses are returned without entering the shell cache', as
 	});
 	let responsePromise;
 	listeners.fetch({
-		request: { method: 'GET', mode: 'cors', url: 'https://dmarc4all.toppymicros.com/app.js?v=21' },
+		request: { method: 'GET', mode: 'cors', url: 'https://dmarc4all.toppymicros.com/app.js?v=22' },
 		respondWith(value) { responsePromise = value; },
 		waitUntil() {}
 	});
@@ -489,8 +489,8 @@ test('offline page uses the exact versioned stylesheet path in the shell cache',
 
 	assert.ok(stylesheet, 'offline stylesheet must use the root-relative versioned path');
 	assert.ok(serviceWorker.includes(`'${stylesheet[1]}'`));
-	assert.match(offlinePage, /src="\.\/src\/offline-i18n\.js\?v=21"/);
-	assert.match(serviceWorker, /'\/src\/offline-i18n\.js\?v=21'/);
+	assert.match(offlinePage, /src="\.\/src\/offline-i18n\.js\?v=22"/);
+	assert.match(serviceWorker, /'\/src\/offline-i18n\.js\?v=22'/);
 	for (const lang of ['ja', 'en', 'es', 'de', 'ko', 'vi', 'th', 'km', 'my', 'id', 'et', 'zh', 'ru']) {
 		assert.match(offlineI18n, new RegExp(`\\n\\t${lang}: \\[`));
 	}
