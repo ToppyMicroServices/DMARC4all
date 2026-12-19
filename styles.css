@@ -1988,3 +1988,16 @@ html[data-resolver-mode="auto"] #resolver-error {
   .brandbar .language-control { order: 0; }
   .brandbar > img, .brandbar > .brand-name { order: -2; }
 }
+
+.score-notice { color: var(--warn); overflow-wrap: anywhere; font-size: 14px; }
+.score-history { margin-block: 12px 20px; overflow-wrap: anywhere; }
+.score-history .export-actions { margin: 0 0 6px; flex-wrap: wrap; }
+.score-history button { max-width: 100%; white-space: normal; }
+.score-delta:not(:empty) {
+  margin-top: 10px;
+  padding: 12px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface-strong);
+  white-space: pre-line;
+  font-size: 14px;
+}

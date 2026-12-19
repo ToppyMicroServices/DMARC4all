@@ -5,6 +5,11 @@ const normalize = value => String(value).trim().toLowerCase().replace(/\.$/, '')
 const known = result => result && !result.TC && (result.Status === 0 || result.Status === 3);
 const validated = response => response?.AD === true && response.CD !== true;
 
+export function validMxRecord(record) {
+	const parts = /^(\d{1,5})\s+(\S+)$/.exec(record);
+	return Boolean(parts && Number(parts[1]) <= 65535 && dnsName.test(normalize(parts[2])));
+}
+
 export function mxNames(records) {
 	return [...new Set(records.map(record => normalize(String(record).replace(/^\d+\s+/, ''))))];
 }
@@ -18,7 +23,7 @@ export function policyMode(body, hosts) {
 		const key = match[1];
 		// RFC 8461 section 3.2 permits any field order and ignores extensions.
 		if (!['version', 'mode', 'mx', 'max_age'].includes(key)) continue;
-		if (key !== 'mx' && fields.has(key)) return 'invalid';
+		if (key !== 'mx' && fields.has(key)) continue; // RFC 8461 §3.2: first value wins.
 		fields.set(key, [...(fields.get(key) || []), match[2]]);
 	}
 	const mode = fields.get('mode')?.[0];
@@ -28,12 +33,11 @@ export function policyMode(body, hosts) {
 	if (mode === 'none') return 'none';
 	const patterns = (fields.get('mx') || []).map(normalize);
 	if (!patterns.length || patterns.some(p => !dnsName.test(p.replace(/^\*\./, '')))) return 'invalid';
-	if (mode === 'testing') return mode;
 	if (!hosts.length || hosts.some(host => !dnsName.test(host))) return 'unknown';
 	const matches = (pattern, host) => pattern.startsWith('*.')
 		? host.slice(host.indexOf('.') + 1) === pattern.slice(2)
 		: host === pattern;
-	return hosts.every(host => patterns.some(pattern => matches(pattern, host))) ? 'enforce' : 'mismatch';
+	return hosts.every(host => patterns.some(pattern => matches(pattern, host))) ? mode : 'mismatch';
 }
 
 // TXT starts with the version. Other fields may appear in any order (RFC 8461 §3.1).
@@ -44,9 +48,9 @@ export function validStsTxt(record) {
 	let hasId = false;
 	for (const field of fields) {
 		const match = /^([a-z0-9][\w.-]{0,31})=([\x21-\x3a\x3c\x3e-\x7e]+)$/i.exec(field);
-		if (!match || match[1] === 'v') return false;
-		if (match[1] !== 'id') continue;
-		if (hasId || !/^[a-z0-9]{1,32}$/i.test(match[2])) return false;
+		if (!match) return false;
+		if (match[1] !== 'id' || hasId) continue;
+		if (!/^[a-z0-9]{1,32}$/i.test(match[2])) return false;
 		hasId = true;
 	}
 	return hasId;
@@ -111,7 +115,7 @@ export async function daneState(mx, hosts, query) {
 	const missing = rows.filter(r => r.state === 'missing' || r.state === 'invalid').length;
 	let state = 'validated';
 	if (missing === rows.length) state = rows.every(r => r.state === 'missing') ? 'missing' : 'invalid';
-	else if (missing) state = 'partial';
+	else if (missing) state = rows.some(r => r.state === 'validated') ? 'partial' : 'unknown';
 	else if (rows.some(r => r.state === 'unknown')) state = 'unknown';
 	else if (rows.some(r => r.state === 'unverified')) state = 'unverified';
 	return { state, hosts: rows };

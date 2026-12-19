@@ -38,7 +38,7 @@ The score starts at 100 and stops at zero. The weights are product choices. Revi
 | DMARC | 35 for no policy, 15 for none, 6 for quarantine or 10 for an undetermined policy on a published record. A missing reporting address costs 5 and a missing subdomain policy costs 2. |
 | SPF | One quarter of the gap between the SPF score and 100, rounded to the nearest point. |
 | DKIM | 18 if no usable key is confirmed among the checked selectors. Other selectors may exist. |
-| MTA-STS | 5 for missing or invalid configuration, mode none, an observed HTTP failure or an enforce policy that misses an MX host. Testing costs 3. |
+| MTA-STS | 5 for missing or invalid configuration, mode none, an observed HTTP failure or a policy that misses an MX host. Testing with matching hosts costs 3. |
 | DANE for SMTP | 5 if no checked MX has a usable TLSA record and each lookup confirms a missing or invalid record. Partial coverage costs 3. |
 | TXT consistency | 3 per affected purpose, once per check. Examples include a second policy at the same DNS name, conflicting fields and a missing MTA-STS ID. A failure already charged as a missing or invalid control is listed once without another penalty. |
 | MX | 3 for no MX, 4 for malformed MX syntax or 25 for a conflicting Null MX. |
@@ -50,6 +50,23 @@ A valid Null MX exempts inbound transport and reporting checks. A deliberate no-
 - [MTA-STS](https://www.rfc-editor.org/rfc/rfc8461.html) publishes the mode in an HTTPS policy. A TXT record alone leaves the mode unverified. Enable the optional public check or paste the policy under **Advanced settings**. A pasted policy is labeled as manual and cannot verify that it is published. It cannot override a readable HTTPS response.
 - [SMTP DANE](https://www.rfc-editor.org/rfc/rfc7672.html) has no testing or enforce switch. The browser checks MX and TLSA records for up to 12 distinct MX hosts, including backups. It uses the resolver’s DNSSEC validation signal for both. It does not contact SMTP servers or match live certificates.
 - Timeouts, missing validation evidence and browser restrictions such as CORS leave the affected check unverified without a deduction. A high score can include unverified items. The score and the DMARC enforcement readiness assessment serve separate purposes.
+
+### Comparing two observations
+
+A **Provisional** score lists checks with incomplete evidence. A manual policy can help diagnose a problem but does not establish that the file is served. Use **Save score** to download a small local JSON file. On a later run use **Compare earlier score** to see the net change and which deductions changed. Comparison requires the same domain, scoring version and mail profile, complete observations and no manual policy. The browser does not upload your file. A saved score is unsigned and cannot reconstruct missing years of DNS history.
+
+See the [score requirements and acceptance matrix](docs/score-frd.md) for exact rules. This number describes the checks performed on a domain. It cannot measure a company's internal controls.
+
+### Checking the scoring rules
+
+Run from the repository root with Node 22.
+
+```sh
+npm ci --ignore-scripts --prefix formal
+npm run verify:score
+```
+
+[Quint](formal/score.qnt) models normalized evidence, retry and recovery. The [runner](scripts/check-score-model.mjs) uses Quint 0.35.0 with its TypeScript backend, seed 42, three witness tests and 128 simulations of 32 steps. A one-step negative control must violate the invariant. Replay checks the JavaScript implementation against each trace. A separate enumeration covers 77,760 combinations of the specified evidence classes. These checks are bounded. Parser, network error and UI cases run in the regular test suites.
 
 ## TLS-RPT reader
 

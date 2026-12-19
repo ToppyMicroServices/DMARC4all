@@ -224,7 +224,7 @@ test('manifest provides installable PNG icons and the service worker precaches t
 		assert.equal(png.readUInt32BE(20), expectedSize);
 	}
 
-	assert.match(serviceWorker, /const CACHE_VERSION = 'v33';/);
+	assert.match(serviceWorker, /const CACHE_VERSION = 'v34';/);
 });
 
 test('release assets bypass an older shell cache before diagnostics are enabled', async () => {
@@ -298,6 +298,7 @@ test('all versioned page assets and module imports match the release cache gener
 		'src/offline-i18n.js',
 		'src/portable-report.js',
 		'src/render.js',
+		'src/score-history.js',
 		'src/tool-i18n.js'
 	];
 	for (const file of moduleFiles) {

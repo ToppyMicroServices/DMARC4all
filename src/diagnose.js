@@ -1,5 +1,5 @@
-import { txtIssue } from './dns-score.js?v=22';
-import { mxNames, daneState, stsState, policyMode } from './transport.js?v=22';
+import { isDkimRecord, txtIssue } from './dns-score.js?v=22';
+import { validMxRecord, mxNames, daneState, stsState, policyMode } from './transport.js?v=22';
 /*
  * Copyright 2026 ToppyMicroServices OÜ
  *
@@ -101,7 +101,7 @@ export function createDiagnosisRunner(deps) {
 				const rawTokens = String(record || '').trim().split(/\s+/);
 				for (const token of rawTokens) {
 					if (!token || /^v=spf1$/i.test(token)) continue;
-					if (/^[~?+\-]all$/i.test(token)) continue;
+					if (/^[~?+\-]?all$/i.test(token)) continue;
 					const normalized = token.toLowerCase();
 					if (seen.has(normalized)) continue;
 					seen.add(normalized);
@@ -744,6 +744,12 @@ export function createDiagnosisRunner(deps) {
 			const found = [];
 			const cnameOnly = [];
 			const unusable = [];
+			const selectKey = (owner, records) => {
+				const issue = checkTxt('DKIM', owner, records);
+				// DNS answer order is arbitrary. Never pick a winner from conflicting keys.
+				if (issue?.state === 'multiple' || issue?.state === 'conflict') return null;
+				return records.find(row => isDkimRecord(row.data));
+			};
 			for (const sel of DKIM_SELECTOR_CANDIDATES) {
 				const name = `${sel}._domainkey.${domain}`;
 				let txtRecords = [];
@@ -753,11 +759,11 @@ export function createDiagnosisRunner(deps) {
 					const jTxt = await dohQuery(name, 'TXT');
 					if (failedDns(jTxt)) throw new Error('Incomplete DNS answer');
 					txtRecords = extractTXTRecords(jTxt);
-					if (jTxt.Status === 0 && !jTxt.TC) checkTxt('DKIM', name, txtRecords);
 				} catch {
 					results.dkim.unavailable = true;
 				}
-				const dkimTxtRecord = firstTxtRecordStartingWith(txtRecords, 'v=DKIM1');
+				const dkimTxtRecord = selectKey(name, txtRecords);
+				if (dkimTxtRecord === null) continue;
 				const dkimTxt = dkimTxtRecord ? dkimTxtRecord.data : '';
 				if (dkimTxtRecord) {
 					results.meta.records.push({ name, type: 'TXT', ttl: dkimTxtRecord.ttl ?? null, value: dkimTxtRecord.data });
@@ -770,13 +776,17 @@ export function createDiagnosisRunner(deps) {
 							results.meta.records.push({ name: hop.from, type: 'CNAME', ttl: hop.ttl ?? null, value: hop.to });
 						}
 					}
+					if (cnameInfo.unavailable || cnameInfo.truncated || cnameInfo.loop) {
+						results.dkim.unavailable = true;
+						continue;
+					}
 					if (cnameInfo.target) {
 						try {
 							const delegated = await dohQuery(cnameInfo.target, 'TXT');
 							if (failedDns(delegated)) throw new Error('Incomplete DNS answer');
 							const delegatedRecords = extractTXTRecords(delegated);
-							if (delegated.Status === 0 && !delegated.TC) checkTxt('DKIM', cnameInfo.target, delegatedRecords);
-							delegatedTxtRecord = firstTxtRecordStartingWith(delegatedRecords, 'v=DKIM1');
+							delegatedTxtRecord = selectKey(cnameInfo.target, delegatedRecords);
+							if (delegatedTxtRecord === null) continue;
 							if (delegatedTxtRecord) {
 								results.meta.records.push({ name: cnameInfo.target, type: 'TXT', ttl: delegatedTxtRecord.ttl ?? null, value: delegatedTxtRecord.data });
 							}
@@ -826,7 +836,10 @@ export function createDiagnosisRunner(deps) {
 						)
 					);
 				}
-				if (!cnameOnly.length && !unusable.length) {
+				if (results.dkim.unavailable) {
+					results.dkim.findings.push(mkFinding('med', 'DKIM · ' + t('transport.unknown'),
+						t('status.unavailableUnknown'), dkimLookupHints(domain)));
+				} else if (!cnameOnly.length && !unusable.length) {
 					results.dkim.findings.push(
 						mkFinding(
 							'high',
@@ -851,11 +864,7 @@ export function createDiagnosisRunner(deps) {
 						: (item.delegatedTxt
 							? `${chainText}\n\nTXT ${item.cn}\n${item.delegatedTxt}`.trim()
 							: `${chainText || `CNAME ${item.name} -> ${item.cn}`}`);
-					let detail = item.txt
-						? tr('DKIMキー(TXT)が存在', 'DKIM key (TXT) present')
-						: (item.delegatedTxt
-							? tr('DKIMはCNAME委任（委任先TXTで v=DKIM1 を確認）', 'DKIM delegated via CNAME (v=DKIM1 found at target)')
-							: tr('DKIMはCNAME委任（プロバイダ側でキー管理）の可能性', 'DKIM delegated via CNAME (provider-managed key possible)'));
+					let detail = (item.delegatedTxt ? 'CNAME · ' : '') + tr('DKIMキー(TXT)が存在', 'DKIM key (TXT) present');
 					const keyForBits = item.txt || item.delegatedTxt;
 					if (keyForBits) {
 						const bits = parseDkimKeyBits(keyForBits);
@@ -948,7 +957,8 @@ export function createDiagnosisRunner(deps) {
 			for (const name of candidates) {
 				const json = await dohQuery(name, 'TXT');
 				const txtRecords = extractTXTRecords(json);
-				if (json.Status === 0 && !json.TC) checkTxt('BIMI', name, txtRecords);
+				if (failedDns(json)) { results.bimi.unavailable = true; continue; }
+				if (json.Status === 0) checkTxt('BIMI', name, txtRecords);
 				const foundRecord = firstTxtRecordStartingWith(txtRecords, 'v=BIMI1');
 				if (foundRecord) {
 					record = foundRecord.data;
@@ -1129,6 +1139,7 @@ export function createDiagnosisRunner(deps) {
 				);
 			}
 		} catch (error) {
+			results.bimi.unavailable = true;
 			results.errors.push(`BIMI 取得に失敗: ${String(error)}`);
 			results.bimi.findings.push(mkFinding('low', tr('BIMIの取得に失敗（任意）', 'Failed to retrieve BIMI (optional)'), tr('公開DNS照会に失敗した可能性があります（BIMIは任意です）。ネットワーク制限も確認してください', 'Public DNS lookup may have failed (BIMI is optional). Network restrictions may apply.'), `dig +short TXT default._bimi.${domain}\ndig +short TXT _bimi.${domain}`));
 		}
@@ -1140,7 +1151,7 @@ export function createDiagnosisRunner(deps) {
 			for (const row of mxResponse.Answer || []) {
 				if ([15, 'MX'].includes(row.type)) results.meta.records.push({ name: domain, type: 'MX', ttl: row.TTL ?? null, value: row.data });
 			}
-			if (mx.length && !classifyMxRecords(mx).hasNullMx) {
+			if (mx.length && mx.every(validMxRecord)) {
 				results.dane = await daneState(mxResponse, mxNames(mx), dohQuery);
 				for (const item of results.dane.hosts) {
 					for (const record of item.records || []) results.meta.records.push(record);
@@ -1149,7 +1160,8 @@ export function createDiagnosisRunner(deps) {
 			const mxClassification = classifyMxRecords(mx);
 			if (mxResponse.Status === 0 && !mxResponse.TC) {
 				if (!mx.length) results.mx.state = 'missing';
-				else if (!mxClassification.hasNullMx && mx.some(line => !/^\d{1,5}\s+\S+$/.test(line) || parseInt(line, 10) > 65535)) results.mx.state = 'invalid';
+				else if (!mxClassification.hasNullMx && !mx.every(validMxRecord)) results.mx.state = 'invalid';
+				else results.mx.state = 'present';
 			}
 			results.mx.records = mx;
 			results.mx.isNullMx = mxClassification.isNullMx;
@@ -1180,16 +1192,16 @@ export function createDiagnosisRunner(deps) {
 			try {
 				const response = await dohQuery('_mta-sts.' + domain, 'TXT');
 				const stsRecords = extractTXTRecords(response);
-				const conflict = response.Status === 0 && !response.TC && checkTxt('MTA-STS', '_mta-sts.' + domain, stsRecords);
+				if (response.Status === 0 && !response.TC) checkTxt('MTA-STS', '_mta-sts.' + domain, stsRecords);
 				const policyUrl = sanitizePublicHttpsUrl('https://mta-sts.' + domain + '/.well-known/mta-sts.txt');
-				results.mta_sts.state = conflict ? 'invalid' : await stsState(response, stsRecords, mxNames(results.mx.records),
+				results.mta_sts.state = await stsState(response, stsRecords, mxNames(results.mx.records),
 					allowExternalProbes && policyUrl ? () => fetchTextCors(policyUrl, 6500, 65536) : null);
 				if (opts.policyText && ['unchecked', 'unknown'].includes(results.mta_sts.state)
 					&& response.Status === 0 && stsRecords.some(row => /^v=STSv1\b/.test(row.data)) && !response.TC) {
 					results.mta_sts.state = opts.policyText.length > 65536 ? 'invalid' : policyMode(opts.policyText, mxNames(results.mx.records));
 					results.mta_sts.manual = true;
 				}
-				const stsRecord = firstTxtRecordStartingWith(stsRecords, 'v=STSv1');
+				const stsRecord = stsRecords.find(row => /^v=STSv1(?:[ \t]*;|$)/.test(row.data));
 				results.mta_sts.record = stsRecord ? stsRecord.data : '';
 				if (stsRecord) {
 					results.meta.records.push({ name: `_mta-sts.${domain}`, type: 'TXT', ttl: stsRecord.ttl ?? null, value: stsRecord.data });
@@ -1201,7 +1213,7 @@ export function createDiagnosisRunner(deps) {
 			try {
 				const tlsResponse = await dohQuery('_smtp._tls.' + domain, 'TXT');
 				const tlsRecords = extractTXTRecords(tlsResponse);
-				const tlsRecord = firstTxtRecordStartingWith(tlsRecords, 'v=TLSRPTv1');
+				const tlsRecord = tlsRecords.find(row => /^v=TLSRPTv1(?:[ \t]*;|$)/.test(row.data));
 				results.mta_sts.tlsrpt = tlsRecord ? tlsRecord.data : '';
 				if (!tlsResponse.TC && [0, 3].includes(tlsResponse.Status)) {
 					const issue = checkTxt('TLS-RPT', '_smtp._tls.' + domain, tlsRecords);
@@ -1261,6 +1273,7 @@ export function createDiagnosisRunner(deps) {
 			const ds = await dohQuery(domain, 'DS');
 			results.dnssec.ds = extractDS(ds);
 			results.dnssec.unavailable = Boolean(failedDns(ds));
+			results.dnssec.authenticated = ds.Status === 0 && ds.AD === true && !ds.TC && !ds.CD;
 			results.dnssec.noDelegation = ds.Status === 0 && ds.AD === true && !ds.TC && !ds.CD
 				&& !results.dnssec.ds.length && !(ds.Answer || []).some(row => [43, 'DS', 5, 'CNAME'].includes(row.type));
 		} catch {
@@ -1353,6 +1366,7 @@ export function createDiagnosisRunner(deps) {
 		results.score.spf = score.spfScore;
 		results.score.chips = score.chips;
 		results.score.deductions = score.deductions;
+		results.score.losses = score.losses;
 		results.score.checks = score.checks;
 		results.score.spfChips = score.spfChips;
 
@@ -1492,7 +1506,7 @@ export function createDiagnosisRunner(deps) {
 					title: tr('SPF が +all', 'SPF is +all'),
 					action: tr('+all をやめて送信元を限定（早急）', 'Remove +all and restrict senders (urgent)')
 				});
-				const saferSpf = spf.replace(/\+all\b/i, '~all');
+				const saferSpf = spf.replace(/(^|\s)\+?all(?=\s|$)/i, '$1~all');
 				pushFixup({
 					level: 'high',
 					title: tr('SPF の +all を外す', 'Remove +all from SPF'),
