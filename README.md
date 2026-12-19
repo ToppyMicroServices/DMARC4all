@@ -105,7 +105,15 @@ If a forwarded message contains garbled text, use the original attachment whenev
 
 The [public homepage](https://dmarc4all.toppymicros.com/) follows the browser language or a saved choice. Share a link such as [日本語](https://dmarc4all.toppymicros.com/ja/) or [Español](https://dmarc4all.toppymicros.com/es/tlsrpt_analyzer) to open that language directly. Select Auto to return to the browser preference. Older `?lang=` links still work.
 
-`npm run build` writes nine public pages per language, a [sitemap](https://dmarc4all.toppymicros.com/sitemap.xml) and localized reading guides. Each page includes its headings, instructions and links in the initial HTML. Running a check or opening a local file requires JavaScript. Keep the [language list](src/language.js), interface catalogs and [page summaries](scripts/discovery-copy.mjs) in sync. To refresh the checked-in sitemap after a route change, copy `dist/sitemap.xml` to `sitemap.xml` after building.
+`npm run build` writes nine public pages per language, a [sitemap index](https://dmarc4all.toppymicros.com/sitemap.xml) and localized reading guides. Each page includes its headings, instructions and links in the initial HTML. Running a check or opening a local file requires JavaScript. Keep the [language list](src/language.js), interface catalogs and [page summaries](scripts/discovery-copy.mjs) in sync. After a route change, run `npm run build` and copy `dist/sitemap*.xml` to the repository root. Remove any obsolete child sitemaps when retiring a language.
+
+### Measuring search by page language
+
+Submit [sitemap.xml](https://dmarc4all.toppymicros.com/sitemap.xml) once per engine. Each `sitemap-<language>.xml` covers one language directory. The separate `sitemap-default.xml` covers the automatic entry points. Each URL appears once. Keep the public verification tags on the root homepage.
+
+- In Google Search Console, filter [Page indexing](https://support.google.com/webmasters/answer/7440203) by child sitemap. For [Search results](https://support.google.com/webmasters/answer/7576553), select Web and filter pages by a URL prefix, for example `https://dmarc4all.toppymicros.com/ja/`.
+- In Bing Webmaster Tools, open the language folder in [Site Explorer](https://www.bing.com/webmasters/help/site-explorer-c680da37). Check individual URLs if sitemap coverage is unavailable. In [Search Performance](https://www.bing.com/webmasters/help/search-performance-c680da36), use the Pages view and the same URL prefix for Web results.
+- Compare equal date ranges within each engine. Track indexed URLs, impressions, clicks and average position separately. A discovered URL may still be unindexed. Treat missing rows or impressions as unknown for ranking, and keep automatic pages separate from all explicit languages. Country and interface language cannot identify the language of the destination page.
 
 ## AI and machine access
 

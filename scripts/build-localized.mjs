@@ -17,14 +17,25 @@ const publicUrl = (page, lang) => origin + pagePath(page, lang);
 const json = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const tools = new Set(['index', 'tlsrpt_analyzer', 'rua_analyzer', 'header_analyzer', 'authentication_graph']);
 
-export function sitemap() {
-	const entries = PUBLIC_PAGES.flatMap(page => editions.map(code =>
-		`  <url><loc>${publicUrl(page, code)}</loc></url>`));
+function sitemapXml(container, element, locations) {
+	const entries = locations.map(url => `  <${element}><loc>${esc(url)}</loc></${element}>`);
 	return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<${container} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${entries.join('\n')}
-</urlset>
+</${container}>
 `;
+}
+
+// Separate the auto-selection routes from language-specific coverage reports.
+// Keep all sitemap files at the root so they can describe any path on the host.
+function writeSitemaps(output) {
+	const children = editions.map(code => {
+		const file = `sitemap-${code || 'default'}.xml`;
+		const urls = PUBLIC_PAGES.map(page => publicUrl(page, code));
+		writeFileSync(join(output, file), sitemapXml('urlset', 'url', urls));
+		return origin + '/' + file;
+	});
+	writeFileSync(join(output, 'sitemap.xml'), sitemapXml('sitemapindex', 'sitemap', children));
 }
 
 function catalogs(root, index) {
@@ -121,6 +132,7 @@ function render(template, page, code, messages, vars, data) {
 	const lang = code || 'en';
 	const [name, label, automatic] = languages[lang];
 	const header = template
+		.replace(/\s*<meta name="(?:google-site-verification|msvalidate\.01)"[^>]*>/g, tag => code ? '' : tag)
 		.replace(/<script[^>]*type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/g, '')
 		.replace(/\s*<(?:link rel="canonical"|link [^>]*hreflang=|meta (?:name="(?:description|twitter:title|twitter:description)"|property="og:(?:title|description|url|locale)"))[^>]*>/g, '')
 		.replace(/<title[^>]*>[^<]*<\/title>/, () => head(page, code, data))
@@ -168,5 +180,5 @@ export function buildLocalized(output, root) {
 		lines.push('', `[DMARC4all · English](${origin}/llms-full.txt) · [GitHub](https://github.com/ToppyMicroServices/DMARC4all)`, '');
 		writeFileSync(join(output, lang, 'llms.txt'), lines.join('\n'));
 	}
-	writeFileSync(join(output, 'sitemap.xml'), sitemap());
+	writeSitemaps(output);
 }

@@ -213,7 +213,7 @@ test('every localized public page exposes Bangla and preserves its entry point',
 		assert.doesNotMatch(html, /data-lang-choice=/);
 	}
 
-	const sitemap = fs.readFileSync(path.join(PROJECT_ROOT, 'sitemap.xml'), 'utf8');
+	const sitemap = fs.readFileSync(path.join(PROJECT_ROOT, 'sitemap-bn.xml'), 'utf8');
 	for (const route of ['', 'standards_privacy', 'dns_provider_guides', 'ai_usage', 'tlsrpt_analyzer', 'header_analyzer', 'rua_analyzer', 'authentication_graph', 'rua_service']) {
 		assert.ok(sitemap.includes(`<loc>https://dmarc4all.toppymicros.com/bn/${route}</loc>`), `${route} Bangla sitemap entry`);
 	}
