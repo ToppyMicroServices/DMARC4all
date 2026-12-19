@@ -28,6 +28,14 @@ It also includes a DMARC RUA service description page and an operational workflo
 - Installable PWA shell for repeat use on desktop/mobile
 - Multi-language UI (language selector)
 
+## TLS-RPT reader (日本語)
+
+[日本語の TLS-RPT 解析画面](https://dmarc4all.toppymicros.com/tlsrpt_analyzer)で、元のメールに添付された .json.gz または .json を選びます。ファイルはブラウザ内で処理します（入力 5 MiB、展開後 10 MiB）。集計は接続単位です。個別のメールの配送結果は分かりません。
+
+返信や転送で gzip が文字化けした場合は「文字化けした本文から復元」に件名と引用部分だけを貼ります。集計日は Report-ID の UTC 日付です。次回からは元のファイルをそのまま添付してください。
+
+The quote reader also accepts JSON and Base64 gzip. Damaged-text recovery is deliberately limited to Google's compact single-domain, single-day no-policy-found summary with zero failures and 0–99,999 successes. It checks the complete visible byte sequence of the recompressed candidate and all four CRC bytes, rejects ambiguity and reopens the gzip. A mismatch cannot establish any result. CRC32 does not authenticate a sender. Original attachments also support MTA-STS and TLSA reports, including failures.
+
 ## Privacy / Safety
 
 - This tool does **not** send email and does **not** access mailboxes.

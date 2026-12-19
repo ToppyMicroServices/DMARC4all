@@ -224,7 +224,7 @@ test('manifest provides installable PNG icons and the service worker precaches t
 		assert.equal(png.readUInt32BE(20), expectedSize);
 	}
 
-	assert.match(serviceWorker, /const CACHE_VERSION = 'v31';/);
+	assert.match(serviceWorker, /const CACHE_VERSION = 'v32';/);
 });
 
 test('release assets bypass an older shell cache before diagnostics are enabled', async () => {
@@ -265,6 +265,7 @@ test('all versioned page assets and module imports match the release cache gener
 		'index_enterprise.html',
 		'header_analyzer.html',
 		'rua_analyzer.html',
+		'tlsrpt_analyzer.html',
 		'authentication_graph.html',
 		'rua_service.html',
 		'rua_service_enterprise.html',
@@ -286,6 +287,8 @@ test('all versioned page assets and module imports match the release cache gener
 		'site.js',
 		'header_analyzer.js',
 		'rua_analyzer.js',
+		'src/tlsrpt.js',
+		'src/tlsrpt-recovery.js',
 		'authentication_graph.js',
 		'src/core.js',
 		'src/authentication-core.js',

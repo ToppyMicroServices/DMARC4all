@@ -10,6 +10,16 @@ Portable report schema version: 1.3.0
 Schema: https://dmarc4all.toppymicros.com/schemas/diagnosis-result-1.3.0.schema.json
 Example: https://dmarc4all.toppymicros.com/examples/diagnosis-result.example.json
 
+## TLS-RPT aggregate report reader (Japanese)
+
+Open https://dmarc4all.toppymicros.com/tlsrpt_analyzer in a browser. Use only an authorized local report. No upload endpoint, DNS lookup or remote recovery is involved. Never put report data in a URL.
+
+- Provide one RFC 8460 JSON or gzip file to #report-file (5 MiB input, 10 MiB expanded). Selection starts analysis.
+- For a quoted report choose #quote-mode, fill #quote and, if needed, #report-domain and #report-day (UTC). Activate #recover. Prefer the original attachment.
+- Wait for #status[data-state="ready"] or #status[data-state="error"]. On error, stop and read the message. Sample data has data-source="sample" and must never be treated as evidence. Other sources are file, quote and recovered.
+- Each #results article has data-policy. Read its h3 domain and the integer data-success and data-failure attributes on its descendants. Keep policies separate. #download saves the input or reconstructed JSON in the browser. #clear removes the inputs and results.
+- A recovered result matches the visible bytes and a complete CRC32 under a narrow Google serialization model. It cannot authenticate the sender. A no-policy-found report does not imply cleartext delivery. No aggregate report proves what happened to one specific email.
+
 ## What the diagnosis checks
 
 - DMARC TXT at _dmarc.<domain>, including policy and aggregate-report destination signals.
