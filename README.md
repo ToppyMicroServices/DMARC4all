@@ -93,7 +93,15 @@ Then open:
 ### Cloudflare production site
 
 The Worker `toppymicros-dmarc4all` serves https://dmarc4all.toppymicros.com/.
-Use the repository root and the `main` branch for production. Run the following
+The Test workflow deploys pushes to main after the Node, Python, browser and
+composite Action checks pass. It verifies the branch tip again before publishing.
+Pull requests, forks and manual test runs cannot run the deployment job.
+Use the cloudflare-production GitHub environment with a main-only deployment
+rule. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN as environment secrets.
+Scope the account token to the toppymicros-dmarc4all Worker with the Editor role.
+Keep it separate from the RUA DNS environment and from the Cloudflare Builds integration.
+
+To reproduce the production build locally, run the following
 from a clean checkout with Node.js 22.19 or newer, npm, and Python 3.
 
 ```sh
