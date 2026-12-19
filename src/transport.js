@@ -13,15 +13,17 @@ export function policyMode(body, hosts) {
 	const lines = body.trim().split(/\r?\n/);
 	const fields = new Map();
 	for (const line of lines) {
-		const match = /^([a-z][\w.-]*)\s*:\s*(.+?)\s*$/i.exec(line);
+		const match = /^([a-z0-9][\w.-]{0,31}):[ \t]*(\S(?:.*\S)?)[ \t]*$/i.exec(line);
 		if (!match) return 'invalid';
-		const key = match[1].toLowerCase();
+		const key = match[1];
+		// RFC 8461 section 3.2 permits any field order and ignores extensions.
+		if (!['version', 'mode', 'mx', 'max_age'].includes(key)) continue;
 		if (key !== 'mx' && fields.has(key)) return 'invalid';
 		fields.set(key, [...(fields.get(key) || []), match[2]]);
 	}
 	const mode = fields.get('mode')?.[0];
 	const age = fields.get('max_age')?.[0];
-	if (!/^version:\s*STSv1\s*$/i.test(lines[0]) || fields.get('version')?.[0] !== 'STSv1'
+	if (fields.get('version')?.[0] !== 'STSv1'
 		|| !['testing', 'enforce', 'none'].includes(mode) || !/^\d{1,10}$/.test(age) || Number(age) > 31557600) return 'invalid';
 	if (mode === 'none') return 'none';
 	const patterns = (fields.get('mx') || []).map(normalize);
@@ -34,11 +36,27 @@ export function policyMode(body, hosts) {
 	return hosts.every(host => patterns.some(pattern => matches(pattern, host))) ? 'enforce' : 'mismatch';
 }
 
+// TXT starts with the version. Other fields may appear in any order (RFC 8461 §3.1).
+export function validStsTxt(record) {
+	const [version, ...fields] = record.trim().split(/[ \t]*;[ \t]*/);
+	if (version !== 'v=STSv1') return false;
+	if (fields.at(-1) === '') fields.pop();
+	let hasId = false;
+	for (const field of fields) {
+		const match = /^([a-z0-9][\w.-]{0,31})=([\x21-\x3a\x3c\x3e-\x7e]+)$/i.exec(field);
+		if (!match || match[1] === 'v') return false;
+		if (match[1] !== 'id') continue;
+		if (hasId || !/^[a-z0-9]{1,32}$/i.test(match[2])) return false;
+		hasId = true;
+	}
+	return hasId;
+}
+
 export async function stsState(response, records, hosts, fetchPolicy) {
 	if (!known(response)) return 'unknown';
-	const policies = records.filter(row => /^v=STSv1\b/.test(row.data));
+	const policies = records.filter(row => /^v=STSv1(?:[ \t]*;|$)/.test(row.data));
 	if (!policies.length) return 'missing';
-	if (policies.length !== 1 || !/^v=STSv1\s*;\s*id=[A-Za-z0-9]{1,32}\s*(?:;|$)/.test(policies[0].data)) return 'invalid';
+	if (policies.length !== 1 || !validStsTxt(policies[0].data)) return 'invalid';
 	if (!fetchPolicy) return 'unchecked';
 	const result = await fetchPolicy();
 	if (!result?.status || result.corsBlocked) return 'unknown';

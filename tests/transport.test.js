@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { daneState, stsState, policyMode, usableTlsa } from '../src/transport.js';
+import { daneState, stsState, policyMode, usableTlsa, validStsTxt } from '../src/transport.js';
 import { txtIssue } from '../src/dns-score.js';
 import { computeOverallScore, extractTXTRecords } from '../src/diagnostics.js';
 import { resolveLanguage, SUPPORTED_LANGS } from '../src/language.js';
@@ -96,4 +96,20 @@ test('TXT consistency is per purpose, joins TXT strings and does not double-char
 	assert.equal(score([conflict, conflict]), 97);
 	const records = ['v=spf1 -all', 'v=spf1 +all'];
 	assert.equal(score([issue('SPF', ...records)], { spf: { records } }), score([], { spf: { records } }));
+});
+
+test('MTA-STS supports reordered HTTPS fields and TXT extensions before or after id', async () => {
+	const text = 'mode: enforce\nmx: *.example.org\nversion: STSv1\nx-test: example\nmax_age: 86400\nx-test: another';
+	const https = async () => ({ status: 200, ct: 'text/plain; charset=utf-8', text });
+	assert.equal(policyMode(text, hosts), 'enforce');
+	assert.equal(policyMode(text.replace('version:', 'Version:'), hosts), 'invalid');
+	assert.equal(policyMode(text.replace('version: STSv1', 'version: STSv1\nversion: STSv1'), hosts), 'invalid');
+	for (const data of ['v=STSv1; x-test=abc; id=20261219', 'v=STSv1; id=abc; 2.ext=a;']) {
+		assert.equal(validStsTxt(data), true);
+		assert.equal(txtIssue('MTA-STS', 'example.org', [{ data }]), null);
+		assert.equal(await stsState(dns, [{ data }], hosts, https), 'enforce');
+	}
+	for (const data of ['id=old; v=STSv1', 'v=STSv1; x=1', 'v=STSv1; id=a; id=b', 'v=STSv1; id=abc; bad', 'v=STSv1; x=1; id=bad-id']) {
+		assert.equal(validStsTxt(data), false);
+	}
 });

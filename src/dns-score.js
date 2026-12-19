@@ -26,6 +26,7 @@ export function txtIssue(protocol, owner, records) {
 		const pair = /^\s*([a-z][\w-]*)\s*=\s*(.*?)\s*$/i.exec(part);
 		if (!pair) continue;
 		const key = pair[1].toLowerCase();
+		if (protocol === 'MTA-STS' && !['v', 'id'].includes(pair[1])) continue;
 		if (fields.has(key) && ['v', 'p', 'sp', 'np', 'id', 'k', 'l', 'a', 'adkim', 'aspf', 'rua', 'ruf', 'pct', 't', 's', 'fo', 'psd'].includes(key)) return issue('conflict', key);
 		fields.set(key, pair[2]);
 	}
