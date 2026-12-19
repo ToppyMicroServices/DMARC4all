@@ -156,20 +156,29 @@ export function buildPortableReport(results, options = {}) {
 			...(attemptedBimiReference ? ['published_bimi_https'] : [])
 		]
 		: [];
+	const workerPolicy = meta.workerPolicy === true;
+	if (workerPolicy) attemptedSources.push('mta_sts_worker_https');
+	const check = source.score?.checks?.find(item => item.protocol === 'MTA-STS');
 	const mailProfile = classifyMailProfile(source);
 
 	return {
-		$schema: PORTABLE_REPORT_SCHEMA_URL,
+		$schema: workerPolicy ? PORTABLE_REPORT_SCHEMA_URL.replace('1.3.0', '1.4.0') : PORTABLE_REPORT_SCHEMA_URL,
 		format: PORTABLE_REPORT_FORMAT,
-		schemaVersion: PORTABLE_REPORT_SCHEMA_VERSION,
+		schemaVersion: workerPolicy ? '1.4.0' : PORTABLE_REPORT_SCHEMA_VERSION,
+		...(workerPolicy ? { mtaStsCheck: {
+			state: source.mta_sts?.state || 'unknown',
+			httpStatus: source.mta_sts?.httpStatus ?? null,
+			mode: source.mta_sts?.mode || null,
+			deduction: check?.deduction ?? 0
+		} } : {}),
 		generatedAt: String(meta.timestamp || new Date().toISOString()),
 		domain: String(source.domain || ''),
 		locale: String(options.locale || meta.locale || 'und'),
 		scope: {
-			basis: externalReferencesEnabled ? 'public_dns_with_external_references' : 'public_dns',
+			basis: externalReferencesEnabled || workerPolicy ? 'public_dns_with_external_references' : 'public_dns',
 			resolver: String(meta.resolver || ''),
 			externalReferenceChecks: {
-				enabled: externalReferencesEnabled,
+				enabled: externalReferencesEnabled || workerPolicy,
 				attemptedSources
 			},
 			limitations: [

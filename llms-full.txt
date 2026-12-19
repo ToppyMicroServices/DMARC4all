@@ -6,7 +6,8 @@ Canonical site: https://dmarc4all.toppymicros.com/
 Source: https://github.com/ToppyMicroServices/DMARC4all
 License: Apache-2.0
 Portable report format: dmarc4all-diagnosis
-Portable report schema version: 1.3.0
+Portable report schema version: 1.3.0 for standalone runs. Worker-assisted reports use 1.4.0.
+Worker report schema: https://dmarc4all.toppymicros.com/schemas/diagnosis-result-1.4.0.schema.json
 Schema: https://dmarc4all.toppymicros.com/schemas/diagnosis-result-1.3.0.schema.json
 Example: https://dmarc4all.toppymicros.com/examples/diagnosis-result.example.json
 
@@ -24,7 +25,7 @@ Open https://dmarc4all.toppymicros.com/tlsrpt_analyzer in a browser. Use only an
 
 Use the first supported browser language by default. Add ?lang=ja or ?lang=en to choose a language for the visit. Use #language-menu for an explicit preference and select auto to clear it.
 
-Read the overall browser score from .score-number. An em dash means unavailable. For each .dns-scores li, inspect data-dns-check, data-dns-state, data-deduction and data-manual. The deduction is a nonnegative number of points already subtracted from the total. Do not subtract it again. A zero deduction can indicate an unknown, unchecked, unverified or already counted result. Inspect the state and any matching TXT finding. The Markdown export gives a human-readable breakdown. The portable JSON keeps its existing 1.3.0 schema.
+Read the overall browser score from .score-number. An em dash means unavailable. For each .dns-scores li, inspect data-dns-check, data-dns-state, data-deduction and data-manual. The deduction is a nonnegative number of points already subtracted from the total. Do not subtract it again. A zero deduction can indicate an unknown, unchecked, unverified or already counted result. Inspect the state and any matching TXT finding. The Markdown export gives a human-readable breakdown. Worker-assisted JSON includes mtaStsCheck.state, mode, httpStatus and deduction. Read the state as well as the mode to detect a policy that omits an MX host.
 
 A pasted MTA-STS policy is a local simulation. Only a readable HTTPS response can verify the published mode. DANE has no enforcement mode. The resolver can supply DNSSEC evidence for MX and TLSA, but no SMTP certificate or individual delivery is verified.
 
@@ -48,7 +49,7 @@ A pasted MTA-STS policy is a local simulation. Only a readable HTTPS response ca
 
 ## Privacy and network behavior
 
-By default, the domain entered by the user is sent only to the selected DNS-over-HTTPS resolver. The public build defaults to Cloudflare and can also use another listed resolver or a custom HTTPS DoH endpoint. A separate, unchecked option can enable public RDAP/HTTPS reference checks; when enabled, the browser may contact rdap.org and the registry RDAP service to which it redirects, the checked domain and its www / mta-sts hosts, and HTTPS BIMI l= / a= URLs. Automatic checked-domain and BIMI retrieval rejects local, loopback, link-local, and private-network URL literals and does not follow redirects. The fixed rdap.org bootstrap request can follow its registry-RDAP redirect so that the lookup can complete. The enterprise/offline entry point does not offer these external checks and limits diagnosis traffic to the selected DoH endpoint. DMARC4all has no application backend for browser diagnostics and does not collect submitted domains itself, but contacted third-party endpoints may process or log requests under their own policies.
+The hosted site uses the selected DNS-over-HTTPS resolver and automatic MTA-STS by default. If the TXT signal is valid, the domain is sent to a same-origin Worker that retrieves only the public MTA-STS policy. Disable #worker-policy for DNS alone. The public build defaults to Cloudflare and can also use another listed resolver or a custom HTTPS DoH endpoint. A separate, unchecked option can enable public RDAP/HTTPS reference checks; when enabled, the browser may contact rdap.org and the registry RDAP service to which it redirects, the checked domain and its www / mta-sts hosts, and HTTPS BIMI l= / a= URLs. Automatic checked-domain and BIMI retrieval rejects local, loopback, link-local, and private-network URL literals and does not follow redirects. The fixed rdap.org bootstrap request can follow its registry-RDAP redirect so that the lookup can complete. The enterprise/offline entry point does not offer these external checks and limits diagnosis traffic to the selected DoH endpoint. The Worker does not store submitted domains. Network providers may log requests.
 
 ## Enforcement readiness
 

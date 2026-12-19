@@ -1,4 +1,4 @@
-// Evidence from the selected resolver and (when opted in) the published policy.
+// Evidence from the selected resolver and the optional public policy check.
 // These are configuration checks. No SMTP connections or certificate matching.
 const dnsName = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 const normalize = value => String(value).trim().toLowerCase().replace(/\.$/, '');
@@ -14,30 +14,79 @@ export function mxNames(records) {
 	return [...new Set(records.map(record => normalize(String(record).replace(/^\d+\s+/, ''))))];
 }
 
-export function policyMode(body, hosts) {
+export function publicPolicyDomain(domain) {
+	return typeof domain === 'string' && domain === domain.toLowerCase()
+		&& domain.length <= 245 && dnsName.test(domain)
+		&& /\.(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(domain)
+		&& !/\.(?:localhost|internal|local|invalid|test|example|onion|arpa|lan|home|corp)$/.test(domain);
+}
+
+export function parseStsPolicy(body) {
+	if (typeof body !== 'string' || body.length > 65536) return null;
 	const lines = body.trim().split(/\r?\n/);
 	const fields = new Map();
 	for (const line of lines) {
 		const match = /^([a-z0-9][\w.-]{0,31}):[ \t]*(\S(?:.*\S)?)[ \t]*$/i.exec(line);
-		if (!match) return 'invalid';
+		if (!match) return null;
 		const key = match[1];
 		// RFC 8461 section 3.2 permits any field order and ignores extensions.
 		if (!['version', 'mode', 'mx', 'max_age'].includes(key)) continue;
 		if (key !== 'mx' && fields.has(key)) continue; // RFC 8461 §3.2: first value wins.
-		fields.set(key, [...(fields.get(key) || []), match[2]]);
+		if (!fields.has(key)) fields.set(key, []);
+		fields.get(key).push(match[2]);
 	}
 	const mode = fields.get('mode')?.[0];
 	const age = fields.get('max_age')?.[0];
 	if (fields.get('version')?.[0] !== 'STSv1'
-		|| !['testing', 'enforce', 'none'].includes(mode) || !/^\d{1,10}$/.test(age) || Number(age) > 31557600) return 'invalid';
-	if (mode === 'none') return 'none';
+		|| !['testing', 'enforce', 'none'].includes(mode) || !/^\d{1,10}$/.test(age) || Number(age) > 31557600) return null;
+	if (mode === 'none') return { mode, maxAge: Number(age), mx: [] };
 	const patterns = (fields.get('mx') || []).map(normalize);
-	if (!patterns.length || patterns.some(p => !dnsName.test(p.replace(/^\*\./, '')))) return 'invalid';
+	if (!patterns.length || patterns.some(p => !dnsName.test(p.replace(/^\*\./, '')))) return null;
+	return { mode, maxAge: Number(age), mx: patterns };
+}
+
+function evaluatePolicy(policy, hosts) {
+	if (!policy) return 'invalid';
+	const { mode, mx: patterns } = policy;
+	if (mode === 'none') return 'none';
 	if (!hosts.length || hosts.some(host => !dnsName.test(host))) return 'unknown';
 	const matches = (pattern, host) => pattern.startsWith('*.')
 		? host.slice(host.indexOf('.') + 1) === pattern.slice(2)
 		: host === pattern;
 	return hosts.every(host => patterns.some(pattern => matches(pattern, host))) ? mode : 'mismatch';
+}
+
+export function policyMode(body, hosts) {
+	return evaluatePolicy(parseStsPolicy(body), hosts);
+}
+
+// A failed Worker request is not evidence of an HTTP failure at the policy host.
+export async function fetchWorkerPolicy(domain) {
+	if (!publicPolicyDomain(domain)) return null;
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), 8500);
+	try {
+		const response = await fetch('/api/mta-sts', {
+			method: 'POST', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ domain }), credentials: 'omit', referrerPolicy: 'strict-origin',
+			mode: 'same-origin', redirect: 'error', cache: 'no-store', signal: controller.signal
+		});
+		if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) return null;
+		const data = await response.json();
+		if (data?.domain !== domain || !Number.isInteger(data.status) || data.status < 100 || data.status > 599) return null;
+		if (data.status !== 200) return { status: data.status };
+		const policy = data.policy;
+		if (policy === null) return { status: 200, policy: null };
+		if (!['enforce', 'testing', 'none'].includes(policy?.mode) || !Number.isInteger(policy.maxAge)
+			|| policy.maxAge < 0 || policy.maxAge > 31557600 || !Array.isArray(policy.mx)
+			|| (policy.mode !== 'none' && !policy.mx.length)
+			|| !policy.mx.every(p => typeof p === 'string' && dnsName.test(p.replace(/^\*\./, '')))) return null;
+		return { status: 200, policy };
+	} catch {
+		return null;
+	} finally {
+		clearTimeout(timer);
+	}
 }
 
 // TXT starts with the version. Other fields may appear in any order (RFC 8461 §3.1).
@@ -65,6 +114,7 @@ export async function stsState(response, records, hosts, fetchPolicy) {
 	const result = await fetchPolicy();
 	if (!result?.status || result.corsBlocked) return 'unknown';
 	if (result.status !== 200) return 'unavailable';
+	if (Object.hasOwn(result, 'policy')) return evaluatePolicy(result.policy, hosts);
 	if (result.ct && !/^text\/plain(?:\s*;|$)/i.test(result.ct)) return 'invalid';
 	if (typeof result.text !== 'string') return 'unknown';
 	return result.truncated ? 'unknown' : policyMode(result.text, hosts);

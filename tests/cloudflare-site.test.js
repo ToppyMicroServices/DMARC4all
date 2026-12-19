@@ -11,6 +11,9 @@ test('Cloudflare package contains the PWA shell and excludes development files',
 	const config = JSON.parse(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'));
 	assert.equal(config.name, 'toppymicros-dmarc4all');
 	assert.equal(config.assets.directory, './dist');
+	assert.equal(config.main, 'worker/mta-sts.js');
+	assert.deepEqual(config.assets.run_worker_first, ['/api/mta-sts']);
+	assert.ok(config.compatibility_flags.includes('global_fetch_strictly_public'));
 	const output = mkdtempSync(join(tmpdir(), 'dmarc4all-site-'));
 	t.after(() => rmSync(output, { recursive: true, force: true }));
 	copyPublicFiles(output);
@@ -24,7 +27,7 @@ test('Cloudflare package contains the PWA shell and excludes development files',
 	for (const file of files) {
 		assert.deepEqual(readFileSync(join(output, file)), readFileSync(join(root, file)), file);
 	}
-	for (const file of ['.git', '.github', '.beads', 'bin', 'node_modules', 'tests', 'scripts',
+	for (const file of ['.git', '.github', '.beads', 'bin', 'node_modules', 'tests', 'scripts', 'worker',
 		'CNAME', 'wrangler.jsonc', 'package.json', 'package-lock.json', 'playwright.config.js']) {
 		assert.equal(existsSync(join(output, file)), false, file);
 	}

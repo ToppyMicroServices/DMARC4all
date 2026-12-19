@@ -640,3 +640,31 @@ test('SC-02 reject a nonzero Null MX and version lookalikes without querying a m
 	assert.equal(results.mta_sts.tlsrpt, '');
 	assert.ok(!queried.includes('TLSA'));
 });
+
+test('worker mode is independent of other probes and stays off for enterprise, null MX, missing or invalid TXT', async () => {
+	let record = 'v=STSv1; id=abc', mx = '10 mx.example.org.';
+	const dohQuery = async (name, type) => ({
+		Status: 0, ...(type === 'MX' ? mxAnswer(mx) : name === '_mta-sts.example.org' && record ? txtAnswer(record) : {})
+	});
+	const calls = [];
+	const run = enterpriseMode => withMockFetch(
+		() => createRunner({ enterpriseMode, dohQuery })('example.org', { workerPolicy: true }),
+		async (url, init) => {
+			calls.push([url, init.body]);
+			return Response.json({ domain: 'example.org', status: 200, policy: { mode: 'enforce', mx: ['mx.example.org'], maxAge: 86400 } });
+		}
+	);
+	const live = await run(false);
+	assert.equal(live.mta_sts.state, 'enforce');
+	assert.equal(live.meta.externalProbes, false);
+	assert.equal(live.meta.workerPolicy, true);
+	assert.equal((await run(true)).mta_sts.state, 'unchecked');
+	mx = '0 .';
+	await run(false);
+	mx = '10 mx.example.org.';
+	record = 'v=STSv1; id=';
+	assert.equal((await run(false)).mta_sts.state, 'invalid');
+	record = '';
+	assert.equal((await run(false)).mta_sts.state, 'missing');
+	assert.deepEqual(calls, [['/api/mta-sts', '{"domain":"example.org"}']]);
+});

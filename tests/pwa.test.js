@@ -224,7 +224,7 @@ test('manifest provides installable PNG icons and the service worker precaches t
 		assert.equal(png.readUInt32BE(20), expectedSize);
 	}
 
-	assert.match(serviceWorker, /const CACHE_VERSION = 'v34';/);
+	assert.match(serviceWorker, /const CACHE_VERSION = 'v35';/);
 });
 
 test('release assets bypass an older shell cache before diagnostics are enabled', async () => {
@@ -538,7 +538,7 @@ test('publication docs describe automated releases and the browser network bound
 
 	assert.match(readme, /ToppyMicroServices\/DMARC4all\/\.github\/actions\/dmarc4all@v0\.4\.2/);
 	assert.match(readme, /Pushing the annotated tag starts `\.github\/workflows\/release\.yml`/);
-	assert.match(readme, /default diagnosis queries \*\*public DNS only\*\*/);
+	assert.match(readme, /hosted diagnosis uses \*\*public DNS and automatic MTA-STS\*\*/);
 	assert.match(security, /separate, unchecked public-browser option permits RDAP and HTTPS/);
 	assert.match(security, /enterprise\/offline browser entry point disables/);
 });

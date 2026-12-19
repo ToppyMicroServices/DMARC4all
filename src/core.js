@@ -44,6 +44,17 @@ let diagnosisInProgress = false;
 
 if (externalProbes && !ENTERPRISE_MODE) externalProbes.disabled = false;
 
+// Mirrors and enterprise installations retain their original DNS-only default.
+const workerPolicy = !ENTERPRISE_MODE && ['https://dmarc4all.toppymicros.com', 'https://toppymicros-dmarc4all.toppymicroservices.workers.dev'].includes(location.origin)
+	? document.getElementById('worker-policy') : null;
+if (workerPolicy) {
+	workerPolicy.closest('.sts-option').hidden = false;
+	const manual = document.querySelector('.policy-input');
+	const sync = () => { if (manual) manual.hidden = workerPolicy.checked; };
+	sync();
+	workerPolicy.addEventListener('change', sync);
+}
+
 const DOH_PROVIDERS = [
 	{ id: 'cloudflare', labelKey: 'form.resolver.cloudflare', url: 'https://cloudflare-dns.com/dns-query', kind: 'doh-json' },
 	{ id: 'quad9', labelKey: 'form.resolver.quad9', url: 'https://dns.quad9.net/dns-query', kind: 'doh-json' },
@@ -460,7 +471,8 @@ async function handleSubmit(event, deepFlag) {
 
 	try {
 		const options = {
-			policyText: document.getElementById('policy-text')?.value.trim() || '',
+			workerPolicy: workerPolicy?.checked,
+			policyText: workerPolicy?.checked ? '' : document.getElementById('policy-text')?.value.trim() || '',
 			subdomainScan: !!(subdomainScan && subdomainScan.checked),
 			externalProbes: !!(externalProbes && externalProbes.checked),
 			goDeep: !!deepFlag
