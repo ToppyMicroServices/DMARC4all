@@ -31,6 +31,8 @@ This document specifies a lightweight, security-support-oriented service for sma
 - Output: 1-page report (same day / within 48h target)
 - Method: Public DNS record collection and rules-based assessment
 
+The [score FRD](score-frd.md) defines deductions, incomplete evidence and local comparisons for this tier.
+
 ### Tier 2: Fix Plan (Safe Change Design)
 
 - Input: Domain + short questionnaire (mail sending sources)

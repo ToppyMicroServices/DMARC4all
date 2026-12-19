@@ -18,7 +18,7 @@ import {
 	analyzeDomain,
 	assessEnforcementReadiness as assessCoreEnforcementReadiness
 } from './authentication-core.js?v=22';
-import { classifyMailProfile } from './diagnostics.js?v=22';
+import { classifyMailProfile, spfHasAllQualifier } from './diagnostics.js?v=22';
 import { sanitizePublicHttpsUrl } from './safe-html.js?v=22';
 
 export const PORTABLE_REPORT_FORMAT = 'dmarc4all-diagnosis';
@@ -204,7 +204,7 @@ export function buildPortableReport(results, options = {}) {
 			spf: {
 				records: spfRecords,
 				recordCount: spfRecords.length,
-				dangerousAll: spfRecords.some((record) => /\+all\b/i.test(record))
+				dangerousAll: spfRecords.some((record) => spfHasAllQualifier(record, '+'))
 			},
 			dkim: {
 				selectors: arrayOfStrings(source.dkim && source.dkim.selectors),

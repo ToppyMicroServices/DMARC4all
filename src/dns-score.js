@@ -8,8 +8,16 @@ const versions = {
 	'TLS-RPT': /^v=TLSRPTv1\s*(?:;|$)/
 };
 
+// At a selector owner the version tag may be omitted (RFC 6376 §3.6.1).
+// Never accept a different version merely because its value begins with DKIM1.
+export function isDkimRecord(value) {
+	const txt = value.trim();
+	return versions.DKIM.test(txt) || (!/(?:^|;)\s*v\s*=/i.test(txt) && /(?:^|;)\s*p\s*=/i.test(txt));
+}
+
 export function txtIssue(protocol, owner, records) {
-	const values = [...new Set(records.map(r => r.data.trim()).filter(v => versions[protocol].test(v)))];
+	const matches = protocol === 'DKIM' ? isDkimRecord : v => versions[protocol].test(v);
+	const values = [...new Set(records.map(r => r.data.trim()).filter(matches))];
 	if (!values.length) return null;
 	const issue = (state, field = '') => ({ protocol, owner, state, field });
 	if (values.length > 1) return issue('multiple');

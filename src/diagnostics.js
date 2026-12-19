@@ -117,14 +117,20 @@ export async function resolveCnameChain(query, name, opts = {}) {
 	let current = name;
 	let loop = false;
 	let truncated = false;
+	let unavailable = false;
 
 	for (let index = 0; index < maxDepth; index += 1) {
 		let records = [];
 		try {
 			const json = await query(current, 'CNAME');
+			if (json.TC || (Number.isInteger(json.Status) && ![0, 3].includes(json.Status))) {
+				unavailable = true;
+				break;
+			}
 			records = extractCNAMERecords(json);
 		} catch {
-			records = [];
+			unavailable = true;
+			break;
 		}
 		if (!records.length) break;
 		const next = records[0];
@@ -142,7 +148,8 @@ export async function resolveCnameChain(query, name, opts = {}) {
 		chain,
 		target: chain.length ? chain[chain.length - 1].to : '',
 		loop,
-		truncated
+		truncated,
+		unavailable
 	};
 }
 
@@ -477,14 +484,15 @@ export function parseDmarcTags(record) {
 }
 
 export function spfHasAllQualifier(spf, qualifier) {
-	return new RegExp(`\\${qualifier}all(\\s|$)`, 'i').test(spf);
+	const match = /(?:^|\s)([+?~-]?)all(?=\s|$)/i.exec(spf);
+	return Boolean(match && (match[1] || '+') === qualifier);
 }
 
 export function spfEstimateLookupRisk(spf) {
 	const tokens = String(spf).split(/\s+/).filter(Boolean);
 	let count = 0;
 	for (const token of tokens) {
-		const normalized = token.toLowerCase();
+		const normalized = spfStripQualifier(token).toLowerCase();
 		if (normalized.startsWith('include:')) count += 1;
 		else if (normalized === 'a' || normalized.startsWith('a:') || normalized.startsWith('a/')) count += 1;
 		else if (normalized === 'mx' || normalized.startsWith('mx:') || normalized.startsWith('mx/')) count += 1;
@@ -595,7 +603,7 @@ function spfCountIp4(spf) {
 	const tokens = String(spf).split(/\s+/).filter(Boolean);
 	let count = 0;
 	for (const token of tokens) {
-		if (String(token).toLowerCase().startsWith('ip4:')) count += 1;
+		if (spfStripQualifier(token).toLowerCase().startsWith('ip4:')) count += 1;
 	}
 	return count;
 }
@@ -604,7 +612,7 @@ function spfCountIp6(spf) {
 	const tokens = String(spf).split(/\s+/).filter(Boolean);
 	let count = 0;
 	for (const token of tokens) {
-		if (String(token).toLowerCase().startsWith('ip6:')) count += 1;
+		if (spfStripQualifier(token).toLowerCase().startsWith('ip6:')) count += 1;
 	}
 	return count;
 }
@@ -615,9 +623,9 @@ export function spfIsIpOnly(spf) {
 	if (tokens[0].toLowerCase() !== 'v=spf1') return false;
 
 	for (const raw of tokens.slice(1)) {
-		const token = raw.toLowerCase();
+		const token = spfStripQualifier(raw).toLowerCase();
 		if (token.startsWith('ip4:') || token.startsWith('ip6:')) continue;
-		if (token.endsWith('all')) continue;
+		if (token === 'all') continue;
 		if (token.startsWith('exp=')) continue;
 		return false;
 	}
@@ -711,7 +719,9 @@ export function computeOverallScore(results) {
 	let score = 100;
 	const chips = [];
 	const deductions = {};
-	function addChip(label, points = 0) {
+	const losses = { DMARC: 0, DKIM: 0, SPF: 0, MX: 0 };
+	function addChip(protocol, label, points = 0) {
+		losses[protocol] += points;
 		chips.push(label);
 		deductions[label] = points;
 		score -= points;
@@ -721,57 +731,60 @@ export function computeOverallScore(results) {
 	const mxClassification = classifyMxRecords(results && results.mx ? results.mx.records : []);
 	const explicitlyNoMailProfile = isExplicitNoMailProfile(results);
 	if (mxClassification.hasNullMxConflict) {
-		addChip('Inbound mail: Null MX conflict', 25);
+		addChip('MX', 'Inbound mail: Null MX conflict', 25);
 	}
 
 	if (dmarcUnknown) {
-		addChip('DMARC: unknown');
+		addChip('DMARC', 'DMARC: unknown');
 	} else if (!results.dmarc || !results.dmarc.record) {
-		addChip('DMARC: missing', 35);
+		addChip('DMARC', 'DMARC: missing', 35);
 	} else {
 		const policy = Object.hasOwn(results, 'effectivePolicy')
 			? String(results.effectivePolicy || '').toLowerCase()
 			: parseTagValue(results.dmarc.record, 'p') || '';
 		if (policy === 'none') {
-			addChip('DMARC: p=none', 15);
+			addChip('DMARC', 'DMARC: p=none', 15);
 		} else if (policy === 'quarantine') {
-			addChip('DMARC: quarantine', 6);
+			addChip('DMARC', 'DMARC: quarantine', 6);
 		} else if (policy === 'reject') {
-			addChip('DMARC: reject');
+			addChip('DMARC', 'DMARC: reject');
 		} else {
-			addChip('DMARC: p?', 10);
+			addChip('DMARC', 'DMARC: p?', 10);
 		}
 		const rua = parseTagValue(results.dmarc.record, 'rua');
 		if (!explicitlyNoMailProfile && !rua) {
-			addChip('DMARC: rua missing', 5);
+			addChip('DMARC', 'DMARC: rua missing', 5);
 		}
 		const subdomainPolicy = parseTagValue(results.dmarc.record, 'sp');
 		if (!explicitlyNoMailProfile && !subdomainPolicy) {
-			addChip('DMARC: sp missing', 2);
+			addChip('DMARC', 'DMARC: sp missing', 2);
 		}
 	}
 
 	const checks = [...transportScore(results, mxClassification.isNullMx), ...dnsScore(results, mxClassification.isNullMx)];
-	if (explicitlyNoMailProfile) addChip('Inbound mail: Null MX');
-	for (const check of checks) score -= check.deduction;
+	if (explicitlyNoMailProfile) addChip('MX', 'Inbound mail: Null MX');
+	for (const { protocol, deduction } of checks) {
+		losses[protocol] = (losses[protocol] || 0) + deduction;
+		score -= deduction;
+	}
 
 	if (explicitlyNoMailProfile) {
-		addChip('DKIM: not applicable');
+		addChip('DKIM', 'DKIM: not applicable');
 	} else if (dkimUnknown) {
-		addChip('DKIM: unknown');
+		addChip('DKIM', 'DKIM: unknown');
 	} else if (!results.dkim || !Array.isArray(results.dkim.confirmedSelectors) || results.dkim.confirmedSelectors.length === 0) {
-		addChip('DKIM: missing', 18);
+		addChip('DKIM', 'DKIM: missing', 18);
 	} else {
-		addChip('DKIM: ok');
+		addChip('DKIM', 'DKIM: ok');
 	}
 
 	const spfResult = results.spf?.unavailable ? { score: null, chips: [] } : computeSpfScore(results.spf?.records || []);
-	if (spfResult.score === null) addChip('SPF: unknown');
-	else addChip('SPF:' + spfResult.score, Math.round((100 - spfResult.score) * 0.25));
+	if (spfResult.score === null) addChip('SPF', 'SPF: unknown');
+	else addChip('SPF', 'SPF:' + spfResult.score, Math.round((100 - spfResult.score) * 0.25));
 
 	// A resolver outage must never be presented as a perfect score.
 	const unavailable = dmarcUnknown && dkimUnknown && spfResult.score === null;
-	return { score: unavailable ? null : clamp(score, 0, 100), chips, deductions, checks, spfScore: spfResult.score, spfChips: spfResult.chips };
+	return { score: unavailable ? null : clamp(score, 0, 100), chips, deductions, checks, losses, spfScore: spfResult.score, spfChips: spfResult.chips };
 }
 
 export function parseBimiTags(record) {

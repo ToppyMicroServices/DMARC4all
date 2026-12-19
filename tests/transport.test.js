@@ -41,7 +41,7 @@ test('the published mode requires successful, readable HTTPS and a valid matchin
 	assert.equal(await status({ status: 200, text: policy('testing') }), 'testing');
 	assert.equal(await status({ status: 200, text: policy('enforce') }), 'enforce');
 	assert.equal(policyMode(policy('enforce'), ['a.mx1.example.org']), 'mismatch');
-	assert.equal(policyMode(policy('enforce') + 'mode: none', hosts), 'invalid');
+	assert.equal(policyMode(policy('enforce') + 'mode: none', hosts), 'enforce');
 	assert.equal(policyMode('version: STSv1\nmode: none\nmax_age: 0', hosts), 'none');
 	assert.equal(policyMode('mode: enforce', hosts), 'invalid');
 });
@@ -110,13 +110,36 @@ test('MTA-STS supports reordered HTTPS fields and TXT extensions before or after
 	const https = async () => ({ status: 200, ct: 'text/plain; charset=utf-8', text });
 	assert.equal(policyMode(text, hosts), 'enforce');
 	assert.equal(policyMode(text.replace('version:', 'Version:'), hosts), 'invalid');
-	assert.equal(policyMode(text.replace('version: STSv1', 'version: STSv1\nversion: STSv1'), hosts), 'invalid');
+	assert.equal(policyMode(text.replace('version: STSv1', 'version: STSv1\nversion: STSv1'), hosts), 'enforce');
 	for (const data of ['v=STSv1; x-test=abc; id=20261219', 'v=STSv1; id=abc; 2.ext=a;']) {
 		assert.equal(validStsTxt(data), true);
 		assert.equal(txtIssue('MTA-STS', 'example.org', [{ data }]), null);
 		assert.equal(await stsState(dns, [{ data }], hosts, https), 'enforce');
 	}
-	for (const data of ['id=old; v=STSv1', 'v=STSv1; x=1', 'v=STSv1; id=a; id=b', 'v=STSv1; id=abc; bad', 'v=STSv1; x=1; id=bad-id']) {
+	for (const data of ['id=old; v=STSv1', 'v=STSv1; x=1', 'v=STSv1; id=abc; bad', 'v=STSv1; x=1; id=bad-id']) {
 		assert.equal(validStsTxt(data), false);
+	}
+});
+
+test('SC-02 testing detects uncovered backup MX and singletons use their first value', async () => {
+	const source = policy('testing').replace('*.example.org', hosts[0]);
+	assert.equal(policyMode(source, hosts), 'mismatch');
+	assert.equal(policyMode(source, []), 'unknown');
+	assert.equal(policyMode(source + 'mode: enforce', [hosts[0]]), 'testing');
+	const data = 'v=STSv1; id=first; id=second';
+	assert.equal(validStsTxt(data), true);
+	assert.equal(txtIssue('MTA-STS', 'example.org', [{ data }]).state, 'conflict');
+	assert.equal(await stsState(dns, [{ data }], hosts, async () => ({ status: 200, text: policy('testing') })), 'testing');
+});
+
+test('SC-04 a failed TLSA lookup is not evidence for a partially protected route', async () => {
+	const absent = { Status: 3 };
+	const ok = { ...dns, Answer: [{ type: 52, data: tls }] };
+	for (const [other, expected] of [[{ Status: 2 }, 'unknown'], [{ ...ok, AD: false }, 'unknown'],
+		[{ ...ok, TC: true }, 'unknown'], [ok, 'partial'], [absent, 'missing']]) {
+		for (const order of [hosts, [...hosts].reverse()]) {
+			const observed = await daneState(dns, order, async name => name.includes('mx1') ? absent : other);
+			assert.equal(observed.state, expected);
+		}
 	}
 });

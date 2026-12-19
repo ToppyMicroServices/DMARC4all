@@ -17,6 +17,9 @@
 import { assessEnforcementReadiness, buildPortableReport } from './portable-report.js?v=22';
 import { isExplicitNoMailProfile } from './diagnostics.js?v=22';
 
+import { scoreLabels } from './score-labels.js?v=22';
+import { scoreSnapshot, readEarlierScore } from './score-history.js?v=22';
+
 export function createRenderer(deps) {
 	const {
 		esc,
@@ -184,7 +187,8 @@ export function createRenderer(deps) {
 		const meta = results && results.meta ? results.meta : {};
 		const timestamp = meta.timestamp || new Date().toISOString();
 		const resolver = meta.resolver || t('report.repro.resolverUnknown');
-		const overall = (results.score && typeof results.score.overall === 'number') ? results.score.overall : '';
+		const overall = results.score?.overall ?? '—';
+		const notice = scoreNotice(scoreSnapshot(results));
 
 		const top = (results.priority && Array.isArray(results.priority)) ? results.priority : [];
 		const topSorted = top
@@ -232,6 +236,7 @@ export function createRenderer(deps) {
 			`- ${t('report.repro.time')}: ${timestamp}`,
 			`- ${t('report.repro.resolver')}: ${resolver}`,
 			`- ${t('report.overallPostureTitle')}: ${overall}`,
+			...(notice ? ['- ' + notice] : []),
 			'',
 			`## ${t('report.top3Title')}`,
 			...topLines,
@@ -242,6 +247,45 @@ export function createRenderer(deps) {
 			`## ${t('report.repro.records')}`,
 			...recordLines
 		].join('\n');
+	}
+
+	function scoreNotice(snapshot) {
+		const labels = scoreLabels(getLang());
+		return snapshot.unresolved.length
+			? labels.provisional + ' · ' + labels.unresolved + ' — ' + snapshot.unresolved.join(', ')
+			: '';
+	}
+
+	function wireScoreHistory(snapshot) {
+		const save = report.querySelector('.save-score');
+		const compare = report.querySelector('.compare-score');
+		const output = report.querySelector('.score-delta');
+		if (!save || !compare || !output) return;
+		const labels = scoreLabels(getLang());
+		const signed = n => n > 0 ? '+' + n : String(n);
+		save.addEventListener('click', () => downloadText(exportFileBase(snapshot.domain) + '.score.json',
+			JSON.stringify(snapshot, null, 2), 'application/json'));
+		const input = document.createElement('input');
+		input.type = 'file';
+		input.accept = '.json,application/json';
+		compare.addEventListener('click', () => input.click());
+		input.addEventListener('change', async () => {
+			const file = input.files[0];
+			if (!file) return;
+			input.value = '';
+			compare.disabled = true;
+			try {
+				const { delta, changes, observedAt } = await readEarlierScore(file, snapshot);
+				const detail = changes.map(c => c.key + ' ' + signed(c.points)).join(' · ');
+				output.textContent = delta === null ? labels.incomparable
+					: observedAt + ' → ' + snapshot.observedAt + '\n' + labels.change + ' ' + signed(delta)
+						+ ' · ' + (detail || labels.unchanged);
+			} catch {
+				output.textContent = labels.invalid;
+			} finally {
+				compare.disabled = false;
+			}
+		});
 	}
 
 	function wireExportButtons(results) {
@@ -729,7 +773,10 @@ export function createRenderer(deps) {
 			return '<li class="' + state + '"' + attributes + '><strong>' + esc(check.protocol) + '</strong> <span>' + esc(describeCheck(check)) + '</span></li>';
 		}).join('');
 		const overall = results.score?.overall ?? '—';
-		const scoreCls = overall === '—' ? 'warn' : classifyScore(overall);
+		const snapshot = scoreSnapshot(results);
+		const labels = scoreLabels(getLang());
+		const notice = scoreNotice(snapshot);
+		const scoreCls = overall === '—' || (notice && overall >= 85) ? 'warn' : classifyScore(overall);
 		const chips = (results.score && Array.isArray(results.score.chips)) ? results.score.chips : [];
 		const chipHtml = chips.map(chip => '<span class="score-chip">' + esc(chipWithDeduction(chip, results.score)) + '</span>').join('');
 
@@ -792,11 +839,20 @@ export function createRenderer(deps) {
 				<div class="score-left">
 					<div class="score-title">${esc(t('report.overallPostureTitle'))}</div>
 					<div class="score-sub">${esc(t('report.scoreSub'))}</div>
+					${notice ? '<strong class="score-notice">' + esc(notice) + '</strong>' : ''}
 				</div>
 				<div class="score-number ${esc(scoreCls)}">${esc(overall)}</div>
 			</div>
 			<div class="score-breakdown">${chipHtml}</div>
 			${dnsHtml ? '<ul class="dns-scores">' + dnsHtml + '</ul>' : ''}
+			<div class="score-history">
+				<div class="export-actions">
+					<button type="button" class="btn-ghost save-score">${esc(labels.save)}</button>
+					<button type="button" class="btn-ghost compare-score">${esc(labels.compare)}</button>
+				</div>
+				<div class="muted tiny">v${esc(snapshot.version)} · ${esc(labels.historyHint)}</div>
+				<div class="score-delta" aria-live="polite"></div>
+			</div>
 			${trustHtml}
 			${readinessHtml}
 			${providerHtml}
@@ -833,6 +889,7 @@ export function createRenderer(deps) {
 		`);
 
 		wireExportButtons(results);
+		wireScoreHistory(snapshot);
 		wireCopyButtons();
 	}
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createDiagnosisRunner } from '../src/diagnose.js';
+import { buildPortableReport } from '../src/portable-report.js';
 import { createRenderer } from '../src/render.js';
 import { esc } from '../src/safe-html.js';
 
@@ -554,4 +555,88 @@ test('DNS outages do not earn a perfect score or result in replacement records',
 		assert.ok(result.score.checks.every(row => row.deduction === 0));
 		assert.deepEqual(result.fixups.map(item => item.title), []);
 	}
+});
+
+test('SC-02: SPF scoring, suggestions and exports agree on the first standalone all', async () => {
+	const diagnose = (...records) => createRunner({
+		dohQuery: async (name, type) => name === 'example.com' && type === 'TXT'
+			? { Status: 0, ...txtAnswer(...records) } : { Status: 0 }
+	})('example.com');
+	for (const token of ['all', '+all', 'ALL']) {
+		const result = await diagnose('v=spf1 include:mx-all ' + token);
+		assert.equal(result.score.spf, 40);
+		assert.equal(buildPortableReport(result).observations.spf.dangerousAll, true);
+		const fix = result.fixups.find(item => item.title === 'Remove +all from SPF');
+		assert.equal(fix.records[0].suggestedValue, 'v=spf1 include:mx-all ~all');
+	}
+	for (const value of ['v=spf1 include:mx-all', 'v=spf1 -all +all']) {
+		const result = await diagnose(value);
+		assert.equal(result.score.spf, value.includes('include:') ? 85 : 100);
+		assert.equal(buildPortableReport(result).observations.spf.dangerousAll, false);
+		assert.ok(!result.fixups.some(item => item.title === 'Remove +all from SPF'));
+	}
+	for (const prefix of ['', '+']) {
+		assert.equal((await diagnose('v=spf1 ' + (prefix + 'include:a.example ').repeat(7) + '-all')).score.spf, 90);
+		assert.equal((await diagnose('v=spf1 ' + prefix + 'ip4:192.0.2.1 -all')).score.spf, 92);
+	}
+	const multi = await diagnose('v=spf1 all', 'v=spf1 include:a.example +all');
+	assert.equal(multi.fixups.find(f => f.title === 'Consolidate SPF into one record').records[0].suggestedValue,
+		'v=spf1 include:a.example ~all');
+});
+
+test('SC-02: DKIM selector versions, delegation and conflicting RRsets are order independent', async () => {
+	const selector = 'selector1._domainkey.example.com';
+	const diagnose = (records, delegated = false) => createRunner({
+		dohQuery: async (name, type) => {
+			if (name === selector && type === 'CNAME' && delegated) {
+				return { Status: 0, Answer: [{ type: 5, data: 'target.example.' }] };
+			}
+			if (name === (delegated ? 'target.example' : selector) && type === 'TXT') {
+				return { Status: 0, ...txtAnswer(...records) };
+			}
+			return { Status: 0 };
+		}
+	})('example.com');
+	for (const delegated of [false, true]) {
+		const key = 'k=rsa; p=YWJj';
+		const revoked = 'v=DKIM1; p=';
+		assert.deepEqual((await diagnose([key], delegated)).dkim.confirmedSelectors, ['selector1']);
+		assert.deepEqual((await diagnose(['v=DKIM10; ' + key], delegated)).dkim.confirmedSelectors, []);
+		for (const records of [[revoked, key], [key, revoked]]) {
+			const result = await diagnose(records, delegated);
+			assert.deepEqual(result.dkim.confirmedSelectors, []);
+			assert.equal(result.score.deductions['DKIM: missing'], 18);
+			assert.equal(result.score.checks.find(row => row.protocol === 'TXT · DKIM').deduction, 0);
+		}
+	}
+});
+
+test('SC-04: incomplete CNAME resolution leaves DKIM unknown until recovery', async () => {
+	let answer;
+	const run = createRunner({ dohQuery: async (name, type) => {
+		if (type !== 'CNAME' || !name.startsWith('selector1.')) return { Status: 0 };
+		if (!answer) throw new Error('timeout');
+		return answer;
+	} });
+	for (answer of [null, { Status: 2 }, { Status: 0, TC: true }]) {
+		const result = await run('example.com');
+		assert.equal(result.score.deductions['DKIM: unknown'], 0);
+		assert.ok(!result.fixups.some(item => item.title === 'Enable DKIM in your sender'));
+	}
+	answer = { Status: 0 };
+	assert.equal((await run('example.com')).score.deductions['DKIM: missing'], 18);
+});
+
+test('SC-02 reject a nonzero Null MX and version lookalikes without querying a malformed exchange', async () => {
+	const queried = [];
+	const results = await createRunner({ dohQuery: async (name, type) => {
+		queried.push(type);
+		if (type === 'MX') return { Status: 0, ...mxAnswer('10 .') };
+		if (name.startsWith('_smtp._tls.')) return { Status: 0, ...txtAnswer('v=TLSRPTv10; rua=mailto:tls@example.com') };
+		return { Status: 0 };
+	} })('example.com');
+	assert.equal(results.score.losses.MX, 4);
+	assert.equal(results.mta_sts.reporting, 'missing');
+	assert.equal(results.mta_sts.tlsrpt, '');
+	assert.ok(!queried.includes('TLSA'));
 });

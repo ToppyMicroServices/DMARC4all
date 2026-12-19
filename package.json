@@ -11,6 +11,7 @@
   "scripts": {
     "build": "node scripts/build-site.mjs",
     "test": "node --test && python3 -m unittest discover -s tests -p 'test_*.py'",
+    "verify:score": "node scripts/check-score-model.mjs",
     "test:browser": "playwright test",
     "dmarc4all": "node ./bin/dmarc4all.js"
   },
