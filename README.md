@@ -2,7 +2,7 @@
 
 Browser-only tool to quickly inspect a domain’s email authentication posture (DMARC/SPF/DKIM, plus related checks). The default diagnosis uses **public DNS only**; public RDAP and HTTPS reference checks require an explicit opt-in.
 
-This repo is a static site (HTML/CSS/JS). You can open it locally or publish it via GitHub Pages.
+This repo is a static site (HTML/CSS/JS). The public site runs on Cloudflare Workers Static Assets. You can also run it locally or publish it via GitHub Pages.
 
 It also includes a DMARC RUA service description page and an operational workflow for managing the required external-destination authorization TXT records on Cloudflare.
 
@@ -82,6 +82,26 @@ Then open:
 
 - http://localhost:8000/
 
+### Cloudflare production site
+
+The Worker `toppymicros-dmarc4all` serves https://dmarc4all.toppymicros.com/.
+Use the repository root and the `main` branch for production. Run the following
+from a clean checkout with Node.js 22.19 or newer, npm, and Python 3.
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run build
+npx --yes wrangler@4.176.0 deploy --dry-run
+```
+
+The build replaces `dist/` with the public files selected by `scripts/build-site.mjs`.
+Update the file selection when adding a new top-level script or asset directory.
+The packaging test checks the offline shell and the exclusion of development files.
+The production deploy command is `npx --yes wrangler@4.176.0 deploy`.
+Keep the HTTPS route in Cloudflare. The deployer only needs to update this existing Worker.
+The RUA ingestion Worker and DNS records are managed separately.
+
 ### GitHub Pages
 
 1. Push this repository to GitHub.
@@ -92,7 +112,7 @@ Then open:
 5. Push to `main` (or run **Actions → Deploy static content to Pages** via `workflow_dispatch`).
 6. After the workflow finishes, open the Pages URL shown in the deploy job (or in **Settings → Pages**).
 
-Current public site: https://dmarc4all.toppymicros.com/
+The Pages workflow publishes independently. Its success alone does not verify the Cloudflare deployment.
 
 ### PWA / install
 

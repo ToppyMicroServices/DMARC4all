@@ -24,3 +24,7 @@ __pycache__/
 *.db
 .beads-credential-key
 .beads/proxieddb/
+
+# Cloudflare static site build
+/dist/
+/.wrangler/
