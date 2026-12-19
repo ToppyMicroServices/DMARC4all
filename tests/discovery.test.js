@@ -18,7 +18,20 @@ test('every public page is readable without scripts, canonical and linked to all
 	copyPublicFiles(output);
 	const read = (...parts) => readFileSync(join(output, ...parts), 'utf8');
 	const sitemap = read('sitemap.xml');
-	const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+	const locations = xml => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+	assert.match(sitemap, /<sitemapindex /);
+	const children = locations(sitemap);
+	assert.equal(children.length, codes.length);
+	const urls = codes.flatMap(code => {
+		const file = `sitemap-${code || 'default'}.xml`;
+		assert.ok(children.includes(origin + '/' + file));
+		const xml = read(file);
+		assert.match(xml, /<urlset /);
+		assert.equal(xml, readFileSync(new URL('../' + file, import.meta.url), 'utf8'));
+		const entries = locations(xml);
+		assert.deepEqual(entries, PUBLIC_PAGES.map(page => href(page, code)));
+		return entries;
+	});
 	assert.equal(urls.length, PUBLIC_PAGES.length * codes.length);
 	assert.equal(new Set(urls).size, urls.length);
 	assert.deepEqual(Object.keys(copy).sort(), [...SUPPORTED_LANGS].sort());
@@ -31,6 +44,8 @@ test('every public page is readable without scripts, canonical and linked to all
 		for (const page of PUBLIC_PAGES) {
 			const url = href(page, code);
 			const html = read(code, page + '.html');
+			const tags = [...html.split('</head>')[0].matchAll(/<meta name="(google-site-verification|msvalidate\.01)" content="[\w-]+"/g)];
+			assert.deepEqual(tags.map(tag => tag[1]), !code && page === 'index' ? ['google-site-verification', 'msvalidate.01'] : [], url);
 			assert.ok(urls.includes(url) && guide.includes('(' + url + ')'), url);
 			assert.ok(html.includes('<html lang="' + lang + '"'), url);
 			assert.ok(html.includes(`rel="help" type="text/plain" href="${href('llms.txt', code)}"`), url);
