@@ -17,7 +17,6 @@ import { fetchWorkerPolicy, publicPolicyDomain, validMxRecord, mxNames, daneStat
  */
 
 import {
-	analyzeCaaRecords,
 	analyzeSpf,
 	approxByteLength,
 	buildSpfExpansion,
@@ -44,7 +43,6 @@ import {
 	longestTxtSegment,
 	looksLikeSvgUrl,
 	parseBimiTags,
-	parseDkimKeyBits,
 	parseTagValue,
 	parseSvgDimensions,
 	probeHttps,
@@ -743,6 +741,9 @@ export function createDiagnosisRunner(deps) {
 		try {
 			const found = [];
 			const cnameOnly = [];
+			// Keep the observed route and TXT outcome distinct for each selector.
+			const observations = [];
+			results.dkim.observations = observations;
 			const unusable = [];
 			const selectKey = (owner, records) => {
 				const issue = checkTxt('DKIM', owner, records);
@@ -752,6 +753,8 @@ export function createDiagnosisRunner(deps) {
 			};
 			for (const sel of DKIM_SELECTOR_CANDIDATES) {
 				const name = `${sel}._domainkey.${domain}`;
+				const observation = { selector: sel, target: '', state: 'missing' };
+				observations.push(observation);
 				let txtRecords = [];
 				let cnameInfo = { chain: [], target: '', loop: false, truncated: false };
 				let delegatedTxtRecord = null;
@@ -759,11 +762,14 @@ export function createDiagnosisRunner(deps) {
 					const jTxt = await dohQuery(name, 'TXT');
 					if (failedDns(jTxt)) throw new Error('Incomplete DNS answer');
 					txtRecords = extractTXTRecords(jTxt);
+					// A recursive TXT reply may already contain the CNAME and the final TXT.
+					observation.target = extractCNAME(jTxt).at(-1) || '';
 				} catch {
+					observation.state = 'unknown';
 					results.dkim.unavailable = true;
 				}
 				const dkimTxtRecord = selectKey(name, txtRecords);
-				if (dkimTxtRecord === null) continue;
+				if (dkimTxtRecord === null) { observation.state = 'conflict'; continue; }
 				const dkimTxt = dkimTxtRecord ? dkimTxtRecord.data : '';
 				if (dkimTxtRecord) {
 					results.meta.records.push({ name, type: 'TXT', ttl: dkimTxtRecord.ttl ?? null, value: dkimTxtRecord.data });
@@ -771,12 +777,14 @@ export function createDiagnosisRunner(deps) {
 
 				if (!dkimTxt) {
 					cnameInfo = await resolveCnameChain(dohQuery, name, { maxDepth: 3 });
+					observation.target = cnameInfo.target || observation.target;
 					if (cnameInfo.chain.length) {
 						for (const hop of cnameInfo.chain) {
 							results.meta.records.push({ name: hop.from, type: 'CNAME', ttl: hop.ttl ?? null, value: hop.to });
 						}
 					}
 					if (cnameInfo.unavailable || cnameInfo.truncated || cnameInfo.loop) {
+						observation.state = 'unknown';
 						results.dkim.unavailable = true;
 						continue;
 					}
@@ -786,11 +794,12 @@ export function createDiagnosisRunner(deps) {
 							if (failedDns(delegated)) throw new Error('Incomplete DNS answer');
 							const delegatedRecords = extractTXTRecords(delegated);
 							delegatedTxtRecord = selectKey(cnameInfo.target, delegatedRecords);
-							if (delegatedTxtRecord === null) continue;
+							if (delegatedTxtRecord === null) { observation.state = 'conflict'; continue; }
 							if (delegatedTxtRecord) {
 								results.meta.records.push({ name: cnameInfo.target, type: 'TXT', ttl: delegatedTxtRecord.ttl ?? null, value: delegatedTxtRecord.data });
 							}
 						} catch {
+							observation.state = 'unknown';
 							results.dkim.unavailable = true;
 							delegatedTxtRecord = null;
 						}
@@ -811,6 +820,7 @@ export function createDiagnosisRunner(deps) {
 					};
 					const publicKeyMatch = /(?:^|;)\s*p\s*=\s*([^;]*)/i.exec(effectiveTxt);
 					const publicKey = publicKeyMatch ? publicKeyMatch[1].replace(/\s+/g, '') : '';
+					observation.state = publicKey ? 'present' : publicKeyMatch ? 'revoked' : 'invalid';
 					if (publicKey) found.push(item);
 					else unusable.push({ ...item, issue: publicKeyMatch ? 'revoked' : 'missing_public_key' });
 				} else if (cnameTarget) {
@@ -821,81 +831,8 @@ export function createDiagnosisRunner(deps) {
 			results.dkim.selectors = [...found, ...unusable].map((item) => item.selector);
 			results.dkim.confirmedSelectors = found.map((item) => item.selector);
 			results.dkim.usesCname = [...found, ...unusable].some((item) => !!item.cn) || cnameOnly.length > 0;
-			if (!found.length) {
-				if (cnameOnly.length) {
-					results.dkim.selectors = [...unusable, ...cnameOnly].map((item) => item.selector);
-					results.dkim.findings.push(
-						mkFinding(
-							'med',
-							t('dkim.cnameDelegationDetectedUnverified.title'),
-							detailJaOr(
-								mkDetail('CNAME委任を検出（未確認）', 'DNS上で v=DKIM1 を確認できない', '送信基盤の設定やヘッダで確認'),
-								t('dkim.cnameDelegationDetectedUnverified.detail')
-							),
-							cnameOnly.map((item) => formatCnameChain(item.cnameChain || []) || `CNAME ${item.name} -> ${item.cn}`).join('\n')
-						)
-					);
-				}
-				if (results.dkim.unavailable) {
-					results.dkim.findings.push(mkFinding('med', 'DKIM · ' + t('transport.unknown'),
-						t('status.unavailableUnknown'), dkimLookupHints(domain)));
-				} else if (!cnameOnly.length && !unusable.length) {
-					results.dkim.findings.push(
-						mkFinding(
-							'high',
-							tr('DKIM の公開キーが確認できない', 'DKIM public key not confirmed'),
-							detailJaOr(
-								mkDetail(
-									'DKIMキー未確認',
-									'署名の検証ができない',
-									'送信基盤でselectorを確認し公開'
-								),
-								tr('一般的な selector（selector1/selector2/default/google）の TXT/CNAME では v=DKIM1 を確認できなかった。DKIM は <selector>._domainkey.<your-domain> 配下に公開し、apex の TXT/SPF に DKIM が出ないのは仕様。Microsoft 365 は selector1/selector2 の CNAME が多く、Google Workspace は google._domainkey の TXT が一般的。送信基盤の設定で実際の selector を確認。※DKIM selector は DNS から列挙できないため、カスタム selector だと本ツールでは検出できず FN の可能性がある', 'No v=DKIM1 found on common selectors (selector1/selector2/default/google) via TXT/CNAME. DKIM is published under <selector>._domainkey.<your-domain> and does not appear in apex TXT/SPF by design. Microsoft 365 often uses CNAMEs (selector1/selector2) and Google Workspace often uses TXT (e.g. google._domainkey). Confirm the actual selector in your sender settings. Note: DKIM selectors are not enumerable via DNS, so custom selectors may cause false negatives in this tool.')
-							),
-							dkimLookupHints(domain)
-						)
-					);
-				}
-			} else {
-				for (const item of found) {
-					const chainText = formatCnameChain(item.cnameChain || []);
-					const evidence = item.txt
-						? `TXT ${item.name}\n${item.txt}`
-						: (item.delegatedTxt
-							? `${chainText}\n\nTXT ${item.cn}\n${item.delegatedTxt}`.trim()
-							: `${chainText || `CNAME ${item.name} -> ${item.cn}`}`);
-					let detail = (item.delegatedTxt ? 'CNAME · ' : '') + tr('DKIMキー(TXT)が存在', 'DKIM key (TXT) present');
-					const keyForBits = item.txt || item.delegatedTxt;
-					if (keyForBits) {
-						const bits = parseDkimKeyBits(keyForBits);
-						if (bits && bits < 1024) detail += trf('（鍵長が短い可能性: ~{bits}bit）', ' (key size may be short: ~{bits}bit)', { bits });
-						else if (bits && bits >= 2048) detail += trf('（鍵長推定: ~{bits}bit）', ' (estimated key size: ~{bits}bit)', { bits });
-					}
-					results.dkim.findings.push(
-						mkFinding(
-							'low',
-							`DKIM: ${item.selector}`,
-							detailJaOr(
-								mkDetail(detail, '送信者認証に必要', '鍵長/更新方針を確認'),
-								detail
-							),
-							evidence
-						)
-					);
-				}
-				if (cnameOnly.length) {
-					results.dkim.findings.push(
-						mkFinding(
-							'low',
-							t('dkim.cnameDelegationUnverified.title'),
-							detailJaOr(
-								mkDetail('CNAME委任（未確認セレクタあり）', 'DNSだけでは署名の有無が確定できない', '送信基盤やヘッダで確認'),
-								t('dkim.cnameDelegationUnverified.detail')
-							),
-							cnameOnly.map((item) => formatCnameChain(item.cnameChain || []) || `CNAME ${item.name} -> ${item.cn}`).join('\n')
-						)
-					);
-				}
+			if (!found.length && cnameOnly.length) {
+				results.dkim.selectors = [...unusable, ...cnameOnly].map((item) => item.selector);
 			}
 			if (unusable.length) {
 				const evidence = unusable.map((item) => {
@@ -922,17 +859,6 @@ export function createDiagnosisRunner(deps) {
 					)
 				);
 			}
-			results.dkim.findings.push(
-				mkFinding(
-					'low',
-					t('dkim.messageUnverified.title'),
-					detailJaOr(
-						mkDetail('実メール未検証', 'DNSだけでは整合を確定できない', 'DKIM-Signatureヘッダで確認'),
-						t('dkim.messageUnverified.detail')
-					),
-					''
-				)
-			);
 		} catch (error) {
 			results.dkim.unavailable = true;
 			results.errors.push(`DKIM 取得に失敗: ${String(error)}`);
@@ -1166,15 +1092,6 @@ export function createDiagnosisRunner(deps) {
 			results.mx.records = mx;
 			results.mx.isNullMx = mxClassification.isNullMx;
 			results.mx.nullMxConflict = mxClassification.hasNullMxConflict;
-			if (!mx.length) {
-				results.mx.findings.push(mkFinding('med', tr('MX が見つからない', 'MX not found'), tr('業務メール用ドメインでMXが無い場合、受信が別ドメイン/別経路の可能性。設計を確認する', 'If this is a mail domain and MX is missing, inbound mail may use another domain/path. Review the design.'), `dig +short MX ${domain}`));
-			} else if (mxClassification.isNullMx) {
-				results.mx.findings.push(mkFinding('low', t('mx.null.title'), t('mx.null.detail'), mx.join('\n')));
-			} else if (mxClassification.hasNullMxConflict) {
-				results.mx.findings.push(mkFinding('high', t('mx.nullConflict.title'), t('mx.nullConflict.detail'), mx.join('\n')));
-			} else {
-				results.mx.findings.push(mkFinding('low', tr('MX を確認', 'Check MX'), tr('MXは受信先（メールサーバ）を示す。利用SaaS（Microsoft 365/Google等）と整合するか確認する', 'MX indicates inbound mail servers. Confirm it matches your provider (Microsoft 365/Google/etc.).'), mx.join('\n')));
-			}
 			explicitlyNoMailProfile = isExplicitNoMailProfile(results);
 			if (explicitlyNoMailProfile) {
 				const evidence = [`MX ${mx.join(', ')}`, `TXT ${domain} ${results.spf.records[0]}`, `TXT ${results.source.recordName} ${results.dmarc.record}`].join('\n');
@@ -1261,28 +1178,11 @@ export function createDiagnosisRunner(deps) {
 		}
 
 		try {
-			const caa = extractCAA(await dohQuery(domain, 'CAA'));
-			results.caa.records = caa;
-			if (!caa.length) {
-				results.caa.findings.push(mkFinding('low', tr('CAA なし（任意/ガバナンス）', 'CAA missing (optional/governance)'), tr('発行を許可するCAを制限したい場合に有効。成熟度に応じて導入を検討', 'Useful if you want to restrict which CAs may issue certificates. Consider adoption based on maturity.'), `dig +short CAA ${domain}`));
-			} else {
-				const analysis = analyzeCaaRecords(caa);
-				const yes = tr('あり', 'yes');
-				const unknown = tr('不明', 'unknown');
-				const detail = trf(
-					'CAAが設定されている（issue={issue} / issuewild={issuewild} / iodef={iodef}）',
-					'CAA is present (issue={issue} / issuewild={issuewild} / iodef={iodef})',
-					{
-						issue: analysis.hasIssue ? yes : unknown,
-						issuewild: analysis.hasIssueWild ? yes : unknown,
-						iodef: analysis.hasIodef ? yes : unknown
-					}
-				);
-				results.caa.findings.push(mkFinding('low', tr('CAA を確認', 'Check CAA'), detail, caa.join('\n')));
-			}
+			const reply = await dohQuery(domain, 'CAA');
+			results.caa.unavailable = Boolean(failedDns(reply));
+			results.caa.records = extractCAA(reply);
 		} catch {
-			results.caa.records = [];
-			results.caa.findings.push(mkFinding('low', tr('CAA 未確認（応答なし）', 'CAA unverified (no response)'), tr('CAAは任意。DNS応答の都合で取得できない場合がある', 'CAA is optional. It may be unavailable due to DNS response issues.'), `dig +short CAA ${domain}`));
+			results.caa.unavailable = true;
 		}
 
 		try {

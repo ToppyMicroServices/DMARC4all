@@ -280,10 +280,12 @@ test('diagnosis keeps conclusions before collapsed raw DNS evidence', async ({ p
 	await expect(page.locator('#report')).not.toContainText('設定OK');
 	await expect(page.locator('.score-breakdown')).not.toContainText(/missing|not applicable|Inbound mail/i);
 
-	const hierarchy = await page.evaluate(() => {
-		const report = document.querySelector('#report');
-		return [...report.children].map((element) => element.className);
-	});
-	expect(hierarchy.findIndex((value) => value.includes('report-grid')))
-		.toBeLessThan(hierarchy.findIndex((value) => value.includes('repro-details')));
+	await expect(page.locator('#report > :first-child')).toHaveClass('result-summary');
+	await expect(page.locator('#report > details[open]')).toHaveCount(0);
+	await expect(page.locator('.report-grid + .dns-scores')).toHaveCount(1);
+	await expect(page.locator('.report-grid ~ .repro-details')).toHaveCount(1);
+	await expect(page.locator('.results-shell + .related-tools')).toHaveCount(1);
+	await expect(page.locator('.deduction-reason').first()).toContainText('DKIM');
+	await expect(page.locator('.deduction-action').first()).toContainText('s=');
+	await expect(page.locator('#report')).not.toContainText(/なぜ必要か|対策のヒント|確信度|MXは受信先|ガバナンス/);
 });
