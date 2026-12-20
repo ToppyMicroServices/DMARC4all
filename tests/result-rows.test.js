@@ -96,3 +96,24 @@ test('SPF factors, MX errors and DNS records remain traceable including a floore
 		dnsHosting: { complete: true, ns: ['ns.example.org.'] }, dnssec: { noDelegation: true } });
 	assert.ok(rows.reduce((n, row) => n + row.points, 0) > 100);
 });
+
+test('every language gives certificate guidance only for an observed HTTP 526', () => {
+	for (const lang of SUPPORTED_LANGS) {
+		const results = {
+			domain: 'example.org',
+			score: { overall: 95, checks: [{ protocol: 'MTA-STS', state: 'unavailable', deduction: 5 }] },
+			mta_sts: { httpStatus: 526 }
+		};
+		const t = key => key.slice('transport.'.length);
+		const [certificate] = deductionRows(results, lang, t);
+		assert.match(certificate.reason, /HTTP 526/);
+		assert.equal(certificate.action, resultCopy(lang).http526Action);
+		assert.equal(certificate.detail, 'https://mta-sts.example.org/.well-known/mta-sts.txt');
+		results.mta_sts.httpStatus = 404;
+		const [otherHttpError] = deductionRows(results, lang, t);
+		assert.match(otherHttpError.reason, /HTTP 404/);
+		assert.equal(otherHttpError.action, resultCopy(lang).http);
+		results.score = { overall: 100, checks: [{ protocol: 'MTA-STS', state: 'unknown', deduction: 0 }] };
+		assert.deepEqual(deductionRows(results, lang, t), []);
+	}
+});

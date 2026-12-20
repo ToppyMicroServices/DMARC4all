@@ -1,5 +1,5 @@
 // Read the scoring ledger once. The UI never recalculates weights or parses rendered findings.
-import { japaneseResult, resultCopy } from './result-copy.js?v=25';
+import { japaneseResult, resultCopy } from './result-copy.js?v=26';
 
 function spfRow(factors, copy, state, reason, japanese) {
 	const reasons = [];
@@ -25,10 +25,10 @@ function spfRow(factors, copy, state, reason, japanese) {
 	return [reasons.join(' · '), [...actions].join(' ')];
 }
 
-export function keyOutcome(state, copy, t, japanese, target) {
+export function keyOutcome(state, copy, t, target) {
 	switch (state) {
 		case 'present': return copy.keyFound;
-		case 'missing': return japanese && target ? japanese.delegatedNoKey : copy.keyAbsent;
+		case 'missing': return target ? copy.delegatedNoKey : copy.keyAbsent;
 		case 'unknown': return copy.lookupFailed;
 		case 'revoked': return copy.revoked;
 		default: return copy.key + ' · ' + t('transport.' + state);
@@ -59,10 +59,10 @@ export function deductionRows(results, lang, t) {
 		'DMARC: p=none': ['DMARC', japanese ? reason('DMARC: p=none') + '（' + policyTag + 'none' + '）' : policyTag + 'none', copy.none, inherited ? dmarcOwner : ''],
 		'DMARC: quarantine': ['DMARC', japanese ? reason('DMARC: quarantine') + '（' + policyTag + 'quarantine' + '）' : policyTag + 'quarantine', copy.quarantine, inherited ? dmarcOwner : ''],
 		'DMARC: p?': ['DMARC', reason('DMARC: p?', state('invalid')), copy.policy, dmarcOwner],
-		'DMARC: rua missing': ['DMARC', reason('DMARC: rua missing', 'rua ' + state('missing')), copy.rua],
-		'DMARC: sp missing': ['DMARC', reason('DMARC: sp missing', 'sp ' + state('missing')), copy.sp],
+		'DMARC: rua missing': ['DMARC', copy.ruaReason, copy.rua],
+		'DMARC: sp missing': ['DMARC', copy.spReason, copy.sp],
 		'DKIM: missing': keyIssue
-			? ['DKIM', keyIssue.selector + ' · ' + keyOutcome(keyIssue.state, copy, t, japanese, keyIssue.target),
+			? ['DKIM', keyIssue.selector + ' · ' + keyOutcome(keyIssue.state, copy, t, keyIssue.target),
 				copy.activeKey, keyName]
 			: ['DKIM', copy.sample, copy.dkim, '<s>._domainkey.<d>'],
 		'Inbound mail: Null MX conflict': ['MX', reason('Inbound mail: Null MX conflict', 'Null MX · ' + state('conflict')), copy.nullMx]
@@ -100,8 +100,8 @@ export function deductionRows(results, lang, t) {
 					detail = [issue.owner, issue.field].filter(Boolean).join(' · ');
 				}
 				if (code === 'unavailable') {
-					if (status) why = japanese ? `ポリシーファイルを取得できません（HTTP ${status}）` : 'HTTP ' + status;
-					if (japanese && status === 526) action = japanese.http526Action;
+					if (status) why = japanese ? `${why}（HTTP ${status}）` : `${why} (HTTP ${status})`;
+					if (status === 526) action = copy.http526Action;
 					detail = 'https://mta-sts.' + results.domain + '/.well-known/mta-sts.txt';
 				}
 				if (manual) detail = state('manual');
