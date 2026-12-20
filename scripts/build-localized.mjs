@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
-import { languages, SUPPORTED_LANGS, PUBLIC_PAGES, localHref, pagePath } from '../src/language.js';
+import { canonicalPagePath, languages, SUPPORTED_LANGS, PUBLIC_PAGES, localHref, pagePath } from '../src/language.js';
 import { esc } from '../src/safe-html.js';
 import { TLS_MESSAGES } from '../src/tlsrpt-i18n.js';
 import { RUA_ANALYZER_MESSAGES } from '../src/rua-analyzer-i18n.js';
@@ -14,6 +14,7 @@ import { copy } from './discovery-copy.mjs';
 const origin = 'https://dmarc4all.toppymicros.com';
 const editions = ['', ...SUPPORTED_LANGS];
 const publicUrl = (page, lang) => origin + pagePath(page, lang);
+const canonicalUrl = (page, lang) => origin + canonicalPagePath(page, lang);
 const json = value => JSON.stringify(value).replaceAll('<', '\\u003c');
 const tools = new Set(['index', 'tlsrpt_analyzer', 'rua_analyzer', 'header_analyzer', 'authentication_graph']);
 
@@ -26,15 +27,17 @@ ${entries.join('\n')}
 `;
 }
 
-// Separate the auto-selection routes from language-specific coverage reports.
-// Keep all sitemap files at the root so they can describe any path on the host.
+// Only canonical language editions belong in the active sitemap index.
 function writeSitemaps(output) {
-	const children = editions.map(code => {
-		const file = `sitemap-${code || 'default'}.xml`;
+	const children = SUPPORTED_LANGS.map(code => {
+		const file = `sitemap-${code}.xml`;
 		const urls = PUBLIC_PAGES.map(page => publicUrl(page, code));
 		writeFileSync(join(output, file), sitemapXml('urlset', 'url', urls));
 		return origin + '/' + file;
 	});
+	// Keep the previously submitted URL working while it is retired from webmaster reports.
+	writeFileSync(join(output, 'sitemap-default.xml'),
+		sitemapXml('urlset', 'url', PUBLIC_PAGES.map(page => canonicalUrl(page, 'en'))));
 	writeFileSync(join(output, 'sitemap.xml'), sitemapXml('sitemapindex', 'sitemap', children));
 }
 
@@ -72,7 +75,7 @@ function metadata(page, lang, messages) {
 function head(page, code, data) {
 	const lang = code || 'en';
 	const { title, description } = data[lang];
-	const url = publicUrl(page, code);
+	const url = canonicalUrl(page, code);
 	const schema = {
 		'@context': 'https://schema.org',
 		'@type': tools.has(page) ? 'WebApplication' : 'WebPage',
@@ -83,8 +86,9 @@ function head(page, code, data) {
 		applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any',
 		offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
 	});
-	const alternates = editions.map(alt =>
-		`<link rel="alternate" hreflang="${alt || 'x-default'}" href="${publicUrl(page, alt)}">`);
+	const alternates = SUPPORTED_LANGS.map(alt =>
+		`<link rel="alternate" hreflang="${alt}" href="${canonicalUrl(page, alt)}">`);
+	alternates.push(`<link rel="alternate" hreflang="x-default" href="${canonicalUrl(page, 'en')}">`);
 	return `<title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
   <link rel="canonical" href="${url}">
@@ -145,14 +149,18 @@ function render(template, page, code, messages, vars, data) {
       <p data-explainer="reports">${esc(data[lang].reports)}</p>
     </section>` : '';
 	const links = SUPPORTED_LANGS.map(alt =>
-		`<a lang="${alt}" hreflang="${alt}" href="${pagePath(page, alt)}">${languages[alt][0]}</a>`);
+		`<a lang="${alt}" hreflang="${alt}" href="${canonicalUrl(page, alt)}">${languages[alt][0]}</a>`);
 	return translate(header, messages, vars, lang, page)
 		.replace(/<select id="language-menu"[^>]*>.*?<\/select>/, () =>
 			`<select id="language-menu" aria-label="${label}"><option value="${code || 'auto'}">${code ? name : automatic}</option></select>`)
 		.replace(/\b(href|src)="([^"]+)"/g, (_, attr, raw) => `${attr}="${localHref(raw, code)}"`)
 		.replace(/>\/llms\.txt<\/span>/g, () => `>${pagePath('llms.txt', code)}</span>`)
 		.replace('</main>', () => `${explain}
-    <noscript>${fallback}<nav aria-label="${label}">${links.join(' · ')}</nav></noscript>
+    ${fallback ? `<noscript>${fallback}</noscript>` : ''}
+    <details class="page-languages">
+      <summary>${label}</summary>
+      <nav aria-label="${label}">${links.join(' · ')}</nav>
+    </details>
     </main>`);
 }
 

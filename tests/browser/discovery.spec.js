@@ -55,7 +55,8 @@ test('a shared URL sets the language, switching keeps local results and Auto res
 	await menu.selectOption('auto');
 	await expect(page).toHaveURL(origin + '/tlsrpt_analyzer');
 	await expect(page.locator('#status')).toHaveText(TLS_MESSAGES.de.example);
-	await expect(canonical).toHaveAttribute('href', origin + '/tlsrpt_analyzer');
+	await expect(canonical).toHaveAttribute('href', origin + '/en/tlsrpt_analyzer');
+	await expect(page.locator('nav a[hreflang="ja"]')).toHaveAttribute('href', origin + '/ja/tlsrpt_analyzer');
 	await page.goto(origin + '/');
 	await expect(menu).toHaveValue('auto');
 	await expect(page.locator('html')).toHaveAttribute('lang', 'de');
@@ -66,7 +67,7 @@ test('a shared URL sets the language, switching keeps local results and Auto res
 	await expect(page.locator('a:has([data-i18n="tools.tls"])')).toHaveAttribute('href', '/tlsrpt_analyzer?lang=auto');
 	await page.goto(origin + '/?lang=ko');
 	await expect(menu).toHaveValue('ko');
-	await expect(canonical).toHaveAttribute('href', origin + '/ko/');
+	await expect(canonical).toHaveAttribute('href', origin + '/en/');
 	expect(errors).toEqual([]);
 });
 
