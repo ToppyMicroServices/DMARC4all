@@ -42,6 +42,7 @@ test('score export and local comparison distinguish an unchecked 100 from observ
 	await page.locator('#go-deep-btn').click();
 	await expect(page.locator('[data-dns-state="enforce"]')).toHaveCount(1);
 	await expect(page.locator('.score-notice')).toHaveCount(0);
+	await page.locator('.score-history > summary').click();
 	const download = page.waitForEvent('download');
 	await page.locator('.save-score').click();
 	const score = JSON.parse(await readFile(await (await download).path(), 'utf8'));

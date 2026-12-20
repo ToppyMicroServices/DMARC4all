@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-const CACHE_VERSION = 'v38';
+const CACHE_VERSION = 'v39';
 const SHELL_CACHE = `dmarc4all-shell-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline.html';
 
@@ -82,6 +82,8 @@ const PRECACHE_PATHS = [
 	'/src/dns-score.js?v=23',
 	'/src/score-history.js?v=23',
 	'/src/score-labels.js?v=23',
+	'/src/result-copy.js?v=23',
+	'/src/result-rows.js?v=23',
 	'/src/tlsrpt-i18n.js?v=23',
 	'/src/local-export.js?v=23',
 	'/src/message-analysis.js?v=23',

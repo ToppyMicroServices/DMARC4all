@@ -51,9 +51,11 @@ A valid Null MX exempts inbound transport and reporting checks. A deliberate no-
 - [SMTP DANE](https://www.rfc-editor.org/rfc/rfc7672.html) has no testing or enforce switch. The browser checks MX and TLSA records for up to 12 distinct MX hosts, including backups. It uses the resolver’s DNSSEC validation signal for both. It does not contact SMTP servers or match live certificates.
 - Timeouts, missing validation evidence and browser restrictions such as CORS leave the affected check unverified without a deduction. A high score can include unverified items. The score and the DMARC enforcement readiness assessment serve separate purposes.
 
+See the [Quick Check results FRD](docs/results-frd.md) for how each deduction is paired with a suggested fix.
+
 ### Comparing two observations
 
-A **Provisional** score lists checks with incomplete evidence. A manual policy can help diagnose a problem but does not establish that the file is served. Use **Save score** to download a small local JSON file. On a later run use **Compare earlier score** to see the net change and which deductions changed. Comparison requires the same domain, scoring version and mail profile, complete observations and no manual policy. The browser does not upload your file. A saved score is unsigned and cannot reconstruct missing years of DNS history.
+A **Provisional** score lists checks with incomplete evidence. A manual policy can help diagnose a problem but does not establish that the file is served. Open **Save, compare or export** and use **Save score** to download a small local JSON file. On a later run use **Compare earlier score** to see the net change and which deductions changed. Comparison requires the same domain, scoring version and mail profile, complete observations and no manual policy. The browser does not upload your file. A saved score is unsigned and cannot reconstruct missing years of DNS history.
 
 See the [score requirements and acceptance matrix](docs/score-frd.md) for exact rules. This number describes the checks performed on a domain. It cannot measure a company's internal controls.
 

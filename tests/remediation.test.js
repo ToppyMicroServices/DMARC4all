@@ -407,12 +407,11 @@ test('Null MX is reported without provider or inbound TLS remediation', async ()
 	assert.equal(queries.some((query) => query.startsWith('_mta-sts.') || query.startsWith('_smtp._tls.')), false);
 });
 
-test('createRenderer outputs provider, trust, diff, and guide sections', () => {
+test('createRenderer keeps provider, diff and guides below the result', () => {
 	const { t, tr, trf } = createTranslator();
 	const report = createFakeReport();
 	const renderer = createRenderer({
 		esc,
-		getDmarcRuaExampleHtml: () => '',
 		isJa: () => false,
 		report,
 		sanitizeUrl: (value) => String(value || ''),
@@ -469,10 +468,10 @@ test('createRenderer outputs provider, trust, diff, and guide sections', () => {
 			records: [{ name: '_dmarc.example.com', type: 'TXT', ttl: 300, value: 'v=DMARC1; p=none' }]
 		},
 		score: {
-			overall: 78,
-			chips: ['DMARC: p=none'],
-			spf: 85,
-			spfChips: ['SPF: ~all']
+			overall: 84,
+			chips: ['DMARC: p=none', 'SPF:95'], deductions: { 'DMARC: p=none': 15, 'SPF:95': 1 },
+			spf: 95,
+			spfChips: ['~all']
 		},
 		dnsHosting: { provider: 'Cloudflare', links: [], findings: ['<div class="finding low"><strong>DNS host</strong></div>'] },
 		registrar: { registrar: 'Namecheap', nameservers: [], findings: ['<div class="finding low"><strong>Registrar</strong></div>'] },
@@ -489,7 +488,8 @@ test('createRenderer outputs provider, trust, diff, and guide sections', () => {
 	});
 
 	assert.match(report.innerHTML, /Action center/);
-	assert.match(report.innerHTML, /How to read this result/);
+	assert.doesNotMatch(report.innerHTML, /How to read this result|Top priorities|Why needed/);
+	assert.ok(report.innerHTML.indexOf('deduction-action') < report.innerHTML.indexOf('setup-details'));
 	assert.match(report.innerHTML, /Enforcement readiness/);
 	assert.match(report.innerHTML, /INSUFFICIENT_EVIDENCE/);
 	assert.match(report.innerHTML, /Microsoft 365/);
@@ -500,7 +500,7 @@ test('createRenderer outputs provider, trust, diff, and guide sections', () => {
 	assert.match(report.innerHTML, /MX: protection\.outlook\.com/);
 	assert.match(report.innerHTML, /Copy DNS line/);
 	assert.doesNotMatch(report.innerHTML, /Configured<\/strong>/);
-	assert.match(report.innerHTML, /<details class="card p-16 summary-card repro-details">/);
+	assert.match(report.innerHTML, /<details class="repro-details">/);
 	assert.ok(report.innerHTML.indexOf('report-grid') < report.innerHTML.indexOf('repro-details'));
 });
 

@@ -20,11 +20,13 @@ import { isExplicitNoMailProfile } from './diagnostics.js?v=23';
 import { scoreLabels } from './score-labels.js?v=23';
 import { scoreSnapshot, readEarlierScore } from './score-history.js?v=23';
 
+import { deductionRows } from './result-rows.js?v=23';
+import { resultCopy } from './result-copy.js?v=23';
+
 export function createRenderer(deps) {
 	const {
 		esc,
 		getLang = () => 'und',
-		getDmarcRuaExampleHtml,
 		isJa,
 		report,
 		sanitizeUrl,
@@ -50,77 +52,23 @@ export function createRenderer(deps) {
 		return isJa() ? jaDetail : fallbackDetail;
 	}
 
-	function buildFindingDetail(detail, options = {}) {
-		const allowHtml = !!options.allowHtml;
-		const whyLabel = esc(t('label.why'));
-		const stateLabel = esc(t('label.state'));
-		const adviceLabel = esc(t('label.advice'));
-		if (!detail || typeof detail === 'string') {
-			const content = allowHtml ? String(detail || '') : esc(detail || '');
-			return `<div class="muted"><strong>${whyLabel}:</strong> ${content}</div>`;
-		}
-		const lines = [];
-		const pushLine = (label, value, isHtml) => {
-			if (!value) return;
-			lines.push(`<div><strong>${label}:</strong> ${isHtml ? value : esc(value)}</div>`);
-		};
-		if (detail.stateHtml) pushLine(stateLabel, detail.stateHtml, true);
-		else pushLine(stateLabel, detail.state, false);
-		if (detail.reasonHtml) pushLine(whyLabel, detail.reasonHtml, true);
-		else pushLine(whyLabel, detail.reason, false);
-		if (detail.adviceHtml) pushLine(adviceLabel, detail.adviceHtml, true);
-		else pushLine(adviceLabel, detail.advice, false);
-		if (!lines.length) return `<div class="muted"><strong>${whyLabel}:</strong> </div>`;
-		return `<div class="muted">${lines.join('')}</div>`;
+	function finding(level, title, detail, evidence, rich = false) {
+		const html = typeof detail === 'object' && detail
+			? (detail.stateHtml || esc(detail.state || ''))
+			: rich ? detail : esc(detail || '');
+		return `<div class="finding ${esc(level)}">
+			<strong>${esc(title)}</strong>
+			${html ? `<div class="muted">${html}</div>` : ''}
+			${evidence ? `<div class="mono">${esc(evidence)}</div>` : ''}
+		</div>`;
 	}
 
 	function mkFinding(level, title, detail, evidence) {
-		const cls = level === 'high' ? 'finding high' : level === 'med' ? 'finding med' : 'finding low';
-		const ev = evidence ? `<div class="mini-title">${esc(t('label.evidence'))}</div><div class="mono">${esc(evidence)}</div>` : '';
-		const confidence = evidence ? 'high' : 'low';
-		const confLabel = esc(t('label.confidence'));
-		const confText = esc(t(`confidence.${confidence}`));
-		const detailHtml = buildFindingDetail(detail, { allowHtml: false });
-		return `
-			<div class="${cls}">
-				<div><strong>${esc(title)}</strong></div>
-				${detailHtml}
-				<div class="tiny muted"><strong>${confLabel}:</strong> ${confText}</div>
-				${ev}
-			</div>
-		`;
+		return finding(level, title, detail, evidence);
 	}
 
-	function mkFindingRich(level, title, detail, evidence, showConfidence = true) {
-		const cls = level === 'high' ? 'finding high' : level === 'med' ? 'finding med' : 'finding low';
-		const ev = evidence ? `<div class="mini-title">${esc(t('label.evidence'))}</div><div class="mono">${esc(evidence)}</div>` : '';
-		const confidence = evidence ? 'high' : 'low';
-		const confLabel = esc(t('label.confidence'));
-		const confText = esc(t(`confidence.${confidence}`));
-		const detailHtml = buildFindingDetail(detail, { allowHtml: true });
-		return `
-			<div class="${cls}">
-				<div><strong>${esc(title)}</strong></div>
-				${detailHtml}
-				${showConfidence ? `<div class="tiny muted"><strong>${confLabel}:</strong> ${confText}</div>` : ''}
-				${ev}
-			</div>
-		`;
-	}
-
-	function hasIssueFinding(html) {
-		return /finding\s+(high|med)/.test(String(html || ''));
-	}
-
-	function prependOkFinding(bodyHtml, ok) {
-		if (!ok || String(bodyHtml || '').trim()) return bodyHtml;
-		const okTitle = tr('設定OK', 'Configured');
-		const okDetail = mkDetail(
-			tr('必要な設定を確認済み', 'Required setup confirmed'),
-			tr('この項目で必要な設定が確認できているため、追加の修正は不要です。', 'The required setup for this area is already in place, so no corrective action is needed right now.'),
-			tr('現在は適切に設定されています。', 'It is currently configured appropriately.')
-		);
-		return mkFinding('low', okTitle, okDetail, '') + bodyHtml;
+	function mkFindingRich(level, title, detail, evidence) {
+		return finding(level, title, detail, evidence, true);
 	}
 
 	function describeCheck(check) {
@@ -190,17 +138,12 @@ export function createRenderer(deps) {
 		const overall = results.score?.overall ?? '—';
 		const notice = scoreNotice(scoreSnapshot(results));
 
-		const top = (results.priority && Array.isArray(results.priority)) ? results.priority : [];
-		const topSorted = top
-			.slice(0)
-			.sort((a, b) => {
-				const weight = { high: 3, med: 2, low: 1 };
-				return (weight[b.level] || 0) - (weight[a.level] || 0);
-			})
-			.slice(0, 3);
-		const topLines = topSorted.length
-			? topSorted.map((item) => `- ${item.title}: ${item.action}`)
-			: [`- ${t('label.noneParen')}`];
+		const copy = resultCopy(getLang());
+		const rows = deductionRows(results, getLang(), t);
+		const summary = rows.length
+			? rows.map(row => `- −${row.points} · ${row.protocol} · ${row.reason} — ${row.action}`
+				+ (row.detail ? ' (' + row.detail.replaceAll('<', '&lt;').replaceAll('>', '&gt;') + ')' : ''))
+			: [overall === '—' ? copy.retry : copy.clean];
 
 		const noInboundMail = results && results.mailProvider && results.mailProvider.id === 'noInboundMail';
 		const explicitlyNoMailProfile = isExplicitNoMailProfile(results);
@@ -238,8 +181,8 @@ export function createRenderer(deps) {
 			`- ${t('report.overallPostureTitle')}: ${overall}`,
 			...(notice ? ['- ' + notice] : []),
 			'',
-			`## ${t('report.top3Title')}`,
-			...topLines,
+			`## ${copy.heading}`,
+			...summary,
 			'',
 			`## ${t('report.export.sectionStatus')}`,
 			...sectionLines,
@@ -251,9 +194,14 @@ export function createRenderer(deps) {
 
 	function scoreNotice(snapshot) {
 		const labels = scoreLabels(getLang());
-		return snapshot.unresolved.length
-			? labels.provisional + ' · ' + labels.unresolved + ' — ' + snapshot.unresolved.join(', ')
-			: '';
+		if (!snapshot.unresolved.length) return '';
+		if (isJa()) {
+			const names = snapshot.unresolved.map(name => name.replace(/^TXT · (.+)$/, '$1 の一部の TXT'));
+			return [snapshot.overall !== null && labels.provisional, snapshot.manual && t('transport.manual'),
+				names.join('、') + ' は未確認です'].filter(Boolean).join('　');
+		}
+		return [snapshot.overall !== null && labels.provisional, snapshot.manual && t('transport.manual'),
+			labels.unresolved + ' — ' + snapshot.unresolved.join(', ')].filter(Boolean).join(' · ');
 	}
 
 	function wireScoreHistory(snapshot) {
@@ -340,16 +288,20 @@ export function createRenderer(deps) {
 		});
 	}
 
-	function mkSection(title, sectionStatus, bodyHtml) {
-		return `
-			<section class="card p-16 report-section">
-				<div class="flex-space-between report-section-head">
-					<div class="mini-title m-0">${esc(title)}</div>
-					<span class="status">${esc(sectionStatus)}</span>
-				</div>
-				<div class="report mt-10">${bodyHtml}</div>
-			</section>
-		`;
+	function mkSection(title, sectionStatus, bodyHtml = '') {
+		const header = `<strong>${esc(title)}</strong><span>${esc(sectionStatus)}</span>`;
+		return bodyHtml ? `<details class="check-row"><summary>${header}</summary>${bodyHtml}</details>`
+			: `<div class="check-row">${header}</div>`;
+	}
+
+	function renderSelectors(dkim, copy) {
+		const items = (dkim.observations || []).filter(item => item.target || item.state !== 'missing');
+		return items.map(({ selector, target, state }) => {
+			const label = state === 'revoked' ? copy.revoked : t('transport.' + state);
+			return `<div class="selector-row"><code>${esc(selector)}</code>
+				${target ? `<span>CNAME → ${esc(target)}</span>` : ''}
+				<span>${esc(copy.key)} · ${esc(label)}</span></div>`;
+		}).join('');
 	}
 
 	function classifyScore(score) {
@@ -426,7 +378,7 @@ export function createRenderer(deps) {
 	}
 
 	function renderFixups(results) {
-		const fixups = Array.isArray(results && results.fixups) ? results.fixups : [];
+		const fixups = (results.fixups || []).filter(fix => fix.records?.length);
 		if (!fixups.length) return '';
 
 		const levelLabel = (level) => {
@@ -493,7 +445,6 @@ export function createRenderer(deps) {
 				<section class="card p-16 action-card ${esc(fixup.level || 'low')}">
 					<div class="action-card-head">
 						<div>
-							<div class="action-kicker">${esc(levelLabel(fixup.level))}</div>
 							<div class="mini-title m-0">${esc(fixup.title || '')}</div>
 						</div>
 						<span class="status">${esc(levelLabel(fixup.level))}</span>
@@ -509,32 +460,7 @@ export function createRenderer(deps) {
 		return `
 			<section class="action-center">
 				<div class="mini-title m-0">${esc(tr('修正ガイド', 'Action center'))}</div>
-				<div class="score-sub">${esc(tr('診断結果から、そのまま設定作業へ持っていける候補をまとめました。まずは上から順に確認してください。', 'These are ready-to-use next steps derived from the diagnosis. Start from the top and confirm each one before applying changes.'))}</div>
 				<div class="action-grid mt-12">${cardHtml}</div>
-			</section>
-		`;
-	}
-
-	function renderTrustPanel(results) {
-		const evidenceCount = (results && results.meta && Array.isArray(results.meta.records)) ? results.meta.records.length : 0;
-		const enterpriseMode = !!(results && results.meta && results.meta.enterpriseMode);
-		return `
-			<section class="trust-panel">
-				<div class="mini-title m-0">${esc(tr('判定の前提', 'How to read this result'))}</div>
-				<div class="trust-grid mt-12">
-					<div class="card p-16 trust-card">
-						<div class="action-kicker">${esc(tr('診断範囲', 'Scope'))}</div>
-						<div class="trust-copy">${esc(t(enterpriseMode ? 'form.enterpriseNote' : 'form.note'))}</div>
-					</div>
-					<div class="card p-16 trust-card">
-						<div class="action-kicker">${esc(tr('第三者通信', 'Third-party requests'))}</div>
-						<div class="trust-copy">${esc(t(enterpriseMode ? 'form.enterprisePrivacy' : 'form.privacy'))}</div>
-					</div>
-					<div class="card p-16 trust-card">
-						<div class="action-kicker">${esc(tr('判定根拠', 'Evidence'))}</div>
-						<div class="trust-copy">${esc(trf('{n} 件の生 DNS レコードと、各セクションの evidence を根拠に表示しています。', 'This report is grounded in {n} raw DNS records plus the evidence shown in each section.', { n: evidenceCount }))}</div>
-					</div>
-				</div>
 			</section>
 		`;
 	}
@@ -542,7 +468,7 @@ export function createRenderer(deps) {
 	function renderProviderPlaybook(results) {
 		const provider = results && results.mailProvider ? results.mailProvider : null;
 		if (!provider) return '';
-		if (provider.id === 'invalidMx') return '';
+		if (!['m365', 'googleWorkspace'].includes(provider.id)) return '';
 		let steps = [];
 		if (provider.id === 'm365') {
 			steps = [
@@ -556,20 +482,12 @@ export function createRenderer(deps) {
 				tr('SPF に include:_spf.google.com が入っているか確認', 'Confirm SPF includes include:_spf.google.com'),
 				tr('MX が Google Workspace 向けになっているかも併せて確認', 'Also confirm MX records point to Google Workspace')
 			];
-		} else if (provider.id === 'noInboundMail') {
-			steps = [t('mx.null.step1'), t('mx.null.step2'), t('mx.null.step3')];
-		} else {
-			steps = [
-				tr('使っている送信サービスごとに SPF include と DKIM selector を棚卸し', 'Inventory SPF includes and DKIM selectors for each sender you actually use'),
-				tr('不要な旧サービスの SPF / DKIM を残さない', 'Remove SPF / DKIM entries for old services you no longer use'),
-				tr('DMARC は最後に強化し、レポートで誤判定を確認する', 'Tighten DMARC last, after checking reports for false positives')
-			];
 		}
 		const signals = Array.isArray(provider.signals) && provider.signals.length
 			? `<ul class="list mt-10">${provider.signals.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>`
 			: '';
-		const providerName = provider.id === 'noInboundMail' ? t('mx.null.title') : provider.name;
-		const providerReason = provider.id === 'noInboundMail' ? t('mx.null.detail') : provider.reason;
+		const providerName = provider.name;
+		const providerReason = provider.reason;
 		const providerConfidence = t(`confidence.${String(provider.confidence || 'Low').toLowerCase()}`);
 		return `
 			<section class="card p-16 provider-card">
@@ -642,7 +560,7 @@ export function createRenderer(deps) {
 		`;
 	}
 
-	function renderGuides(results) {
+	function renderGuides(results, dmarc, spf) {
 		if (isExplicitNoMailProfile(results)) return '';
 		const dmarcRecord = results && results.dmarc ? results.dmarc.record : '';
 		const dmarcP = dmarcRecord ? ((/;\s*p=([^;]+)/i.exec(`; ${dmarcRecord}`) || [])[1] || '').toLowerCase() : '';
@@ -677,16 +595,16 @@ export function createRenderer(deps) {
 		`;
 		return `
 			<section class="guide-grid">
-				<section class="card p-16 guide-card">
+				${dmarc ? `<section class="card p-16 guide-card">
 					<div class="mini-title m-0">${esc(tr('DMARC 段階導入', 'DMARC rollout map'))}</div>
 					<div class="score-sub">${esc(tr('現在地を見ながら、none → quarantine → reject の順で強化します。', 'Strengthen step by step from none to quarantine to reject, based on the current stage.'))}</div>
 					<div class="mt-12">${renderFlow(dmarcSteps, dmarcStage)}</div>
-				</section>
-				<section class="card p-16 guide-card">
+				</section>` : ''}
+				${spf ? `<section class="card p-16 guide-card">
 					<div class="mini-title m-0">${esc(tr('SPF 修正の流れ', 'SPF fix path'))}</div>
 					<div class="score-sub">${esc(tr('まず送信元を整理し、その後にポリシーを厳格化するのが安全です。', 'A safe rollout is to inventory senders first, then tighten the policy.'))}</div>
 					<div class="mt-12">${renderFlow(spfSteps, spfState)}</div>
-				</section>
+				</section>` : ''}
 			</section>
 		`;
 	}
@@ -712,59 +630,25 @@ export function createRenderer(deps) {
 			})()
 			: '';
 
-		const dnsHostBodyRaw = ((results.dnsHosting && results.dnsHosting.findings) ? results.dnsHosting.findings.join('') : '') + dnsHostLinks;
-		const registrarBodyRaw = ((results.registrar && results.registrar.findings) ? results.registrar.findings.join('') : '');
-		const dmarcBodyRaw = ((results.dmarc && results.dmarc.findings) ? results.dmarc.findings.join('') : '') + (explicitlyNoMailProfile ? '' : getDmarcRuaExampleHtml());
-		const spfBodyRaw = ((results.spf && results.spf.findings) ? results.spf.findings.join('') : '');
-		const dkimCnameNote = (!explicitlyNoMailProfile && results.dkim && results.dkim.usesCname)
-			? `<div class="tiny muted">${esc(t('dkim.cnameDelegationOtherToolsNote'))}</div>`
-			: '';
-		const dkimBodyRaw = (((results.dkim && results.dkim.findings) ? results.dkim.findings.join('') : '') + dkimCnameNote);
-		const bimiBodyRaw = ((results.bimi && results.bimi.findings) ? results.bimi.findings.join('') : '');
-		const mxBodyRaw = ((results.mx && results.mx.findings) ? results.mx.findings.join('') : '');
-		const mtaBodyRaw = ((results.mta_sts && results.mta_sts.findings) ? results.mta_sts.findings.join('') : '');
-		const caaBodyRaw = ((results.caa && results.caa.findings) ? results.caa.findings.join('') : '');
-		const dnssecBodyRaw = ((results.dnssec && results.dnssec.findings) ? results.dnssec.findings.join('') : '');
-		const webBodyRaw = ((results.web && results.web.findings) ? results.web.findings.join('') : '');
-		const subBodyRaw = ((results.subdomains && results.subdomains.findings) ? results.subdomains.findings.join('') : '');
-
-		const dmarcOk = !!(results.dmarc && results.dmarc.record) && !hasIssueFinding(dmarcBodyRaw);
-		const spfOk = !!(results.spf && results.spf.records && results.spf.records.length === 1) && !hasIssueFinding(spfBodyRaw);
-		const dkimOk = !!(results.dkim && Array.isArray(results.dkim.confirmedSelectors) && results.dkim.confirmedSelectors.length) && !hasIssueFinding(dkimBodyRaw);
-		const bimiOk = !!(results.bimi && results.bimi.record) && !hasIssueFinding(bimiBodyRaw);
-		const mxOk = !!(results.mx && results.mx.records && results.mx.records.length) && !hasIssueFinding(mxBodyRaw);
-		const mtaOk = !results.mta_sts?.manual && results.mta_sts?.state === 'enforce' && results.dane?.state === 'validated'
-			&& results.mta_sts?.reporting === 'present' && !hasIssueFinding(mtaBodyRaw);
-		const dnsHostOk = !!(results.dnsHosting && results.dnsHosting.provider) && !hasIssueFinding(dnsHostBodyRaw);
-		const registrarOk = !!(results.registrar && (results.registrar.registrar || (results.registrar.nameservers && results.registrar.nameservers.length))) && !hasIssueFinding(registrarBodyRaw);
-		const caaOk = !!(results.caa && results.caa.records && results.caa.records.length) && !hasIssueFinding(caaBodyRaw);
-		const dnssecOk = !!(results.dnssec && results.dnssec.ds && results.dnssec.ds.length) && !hasIssueFinding(dnssecBodyRaw);
-		const webOk = !!(results.web && Array.isArray(results.web.checks) && results.web.checks.length && results.web.checks.every((item) => item && item.ok)) && !hasIssueFinding(webBodyRaw);
-		const subOk = !!(results.subdomains && results.subdomains.enabled) && !hasIssueFinding(subBodyRaw);
-
-		const dnsHostBody = prependOkFinding(dnsHostBodyRaw, dnsHostOk);
-		const registrarBody = prependOkFinding(registrarBodyRaw, registrarOk);
-		const dmarcBody = prependOkFinding(dmarcBodyRaw, dmarcOk);
-		const spfBody = prependOkFinding(spfBodyRaw, spfOk);
-		const dkimBody = prependOkFinding(dkimBodyRaw, dkimOk);
-		const bimiBody = prependOkFinding(bimiBodyRaw, bimiOk);
-		const mxBody = prependOkFinding(mxBodyRaw, mxOk);
-		const mtaBody = prependOkFinding(mtaBodyRaw, mtaOk);
-		const caaBody = prependOkFinding(caaBodyRaw, caaOk);
-		const dnssecBody = prependOkFinding(dnssecBodyRaw, dnssecOk);
-		const webBody = prependOkFinding(webBodyRaw, webOk);
-		const subBody = prependOkFinding(subBodyRaw, subOk);
-
-		const dnsHostStatus = (results.dnsHosting && results.dnsHosting.provider)
-			? `${t('status.estimated')}: ${results.dnsHosting.provider}`
-			: t('status.unknown');
-		const externalProbesEnabled = !!(results.meta && results.meta.externalProbes);
-		const registrarStatus = !externalProbesEnabled
-			? statusText('disabled')
-			: (results.registrar && (results.registrar.registrar || (results.registrar.nameservers && results.registrar.nameservers.length)))
-			? t('status.ok')
-			: t('status.unavailableUnknown');
-		const mtaStatus = results.mx?.isNullMx ? t('mx.notApplicable') : mtaOk ? statusText('configured') : statusText('unverified');
+		const copy = resultCopy(getLang());
+		const rows = deductionRows(results, getLang(), t);
+		const findings = part => part?.findings?.join('') || '';
+		const values = part => part?.records?.length
+			? `<div class="mono">${esc(part.records.join('\n'))}</div>` : '';
+		const unknown = t('transport.unknown');
+		const { dkim, mx, caa, dnsHosting, dnssec, mta_sts: sts } = results;
+		const keys = dkim.confirmedSelectors || [];
+		const keyStatus = explicitlyNoMailProfile ? t('mx.notApplicable') : keys.length ? keys.join(', ')
+			: dkim.unavailable ? unknown : copy.sample;
+		const mxStatus = !mx.state ? unknown : mx.isNullMx ? 'Null MX'
+			: mx.nullMxConflict ? t('mx.nullConflict.title')
+			: mx.state === 'present' ? String(mx.records.length) : t('transport.' + mx.state);
+		const caaStatus = caa.unavailable ? unknown : caa.records.length ? String(caa.records.length) : statusText('optionalNone');
+		const dmarcStatus = results.dmarc?.unavailable || results.source?.classification === 'unavailable'
+			? unknown : results.effectivePolicy || (results.dmarc?.record ? t('transport.invalid') : statusText('missing'));
+		const spfStatus = results.spf?.unavailable ? unknown : results.spf.records.length ? 'TXT × ' + results.spf.records.length : statusText('missing');
+		const dsStatus = dnssec.unavailable ? unknown : 'DS × ' + dnssec.ds.length;
+		const scope = results.meta?.externalProbes;
 		const checks = results.score?.checks || [];
 		const dnsHtml = checks.map(check => {
 			const state = check.deduction ? 'deduct' : !check.manual && ['enforce', 'validated', 'present'].includes(check.state) ? 'verified' : 'review';
@@ -772,35 +656,29 @@ export function createRenderer(deps) {
 				+ '" data-deduction="' + esc(String(check.deduction)) + '" data-manual="' + Boolean(check.manual) + '"';
 			return '<li class="' + state + '"' + attributes + '><strong>' + esc(check.protocol) + '</strong> <span>' + esc(describeCheck(check)) + '</span></li>';
 		}).join('');
+		const dmarcGuide = !explicitlyNoMailProfile && rows.some(row => row.protocol === 'DMARC')
+			&& results.effectivePolicy !== 'reject' && results.source?.method !== 'rfc9989-dns-tree-walk';
+		const spfGuide = rows.some(row => row.protocol === 'SPF');
+		const setup = rows.length && [
+			renderFixups(results),
+			dmarcGuide && renderEnforcementReadiness(results),
+			(dmarcGuide || spfGuide) && renderProviderPlaybook(results),
+			(dmarcGuide || spfGuide) && renderGuides(results, dmarcGuide, spfGuide)
+		].filter(Boolean).join('');
 		const overall = results.score?.overall ?? '—';
 		const snapshot = scoreSnapshot(results);
 		const labels = scoreLabels(getLang());
 		const notice = scoreNotice(snapshot);
 		const scoreCls = overall === '—' || (notice && overall >= 85) ? 'warn' : classifyScore(overall);
-		const chips = (results.score && Array.isArray(results.score.chips)) ? results.score.chips : [];
-		const chipHtml = chips.map(chip => '<span class="score-chip">' + esc(chipWithDeduction(chip, results.score)) + '</span>').join('');
-
-		const top = (results.priority && Array.isArray(results.priority)) ? results.priority : [];
-		const topSorted = top
-			.slice(0)
-			.sort((a, b) => {
-				const weight = { high: 3, med: 2, low: 1 };
-				return (weight[b.level] || 0) - (weight[a.level] || 0);
-			})
-			.slice(0, 3);
-		const topHtml = topSorted.length
-			? `<section class="card p-16 summary-card">
-				<div class="mini-title m-0">${esc(t('report.top3Title'))}</div>
-				<ul class="list mt-10">
-					${topSorted.map((item) => `<li><strong>${esc(item.title)}</strong><div class="muted">${esc(item.action)}</div></li>`).join('')}
-				</ul>
-			</section>`
-			: '';
-		const fixupHtml = renderFixups(results);
-		const trustHtml = renderTrustPanel(results);
-		const providerHtml = renderProviderPlaybook(results);
-		const readinessHtml = renderEnforcementReadiness(results);
-		const guideHtml = renderGuides(results);
+		const summary = rows.length ? `
+			<h3 class="deduction-title">${esc(copy.heading)}</h3>
+			<ul class="score-breakdown">
+				${rows.map(row => `<li>
+					<strong class="points">−${row.points}</strong>
+					<div class="deduction-reason"><strong>${esc(row.protocol)}</strong> ${esc(row.reason)}</div>
+					<div class="deduction-action">${esc(row.action)}${row.detail ? `<code>${esc(row.detail)}</code>` : ''}</div>
+				</li>`).join('')}
+			</ul>` : `<p class="score-empty">${esc(overall === '—' ? copy.retry : copy.clean)}</p>`;
 
 		const meta = results.meta || {};
 		const metaTimestamp = meta.timestamp || '';
@@ -814,78 +692,55 @@ export function createRenderer(deps) {
 		const recordHtml = recordLines.length
 			? `<div class="mono tiny">${esc(recordLines.join('\n\n'))}</div>`
 			: `<div class="muted">${esc(t('report.repro.none'))}</div>`;
-		const reproHtml = `
-			<details class="card p-16 summary-card repro-details">
-				<summary class="mini-title m-0">${esc(t('report.repro.title'))}</summary>
-				<div class="mt-12">
-				<div class="muted">${esc(t('report.repro.time'))}: <span class="mono mono-inline">${esc(metaTimestamp || t('label.noneParen'))}</span></div>
-				<div class="muted">${esc(t('report.repro.resolver'))}: <span class="mono mono-inline">${esc(metaResolver || t('label.noneParen'))}</span></div>
-				<div class="mini-title mt-10">${esc(t('report.repro.records'))}</div>
-				${recordHtml}
-				<div class="export-actions">
-					<button type="button" class="btn-ghost export-json">${esc(t('report.export.json'))}</button>
-					<button type="button" class="btn-ghost export-md">${esc(t('report.export.md'))}</button>
-				</div>
-				<div class="tiny muted">${esc(t('report.export.note'))}</div>
-				</div>
-			</details>
-		`;
-
 		setSafeInnerHTML(report, `
-			<div class="results-header">
-				<div class="mini-title m-0-0-8">${esc(t('report.resultsTitle'))} <span class="status">${esc(results.domain)}</span></div>
-			</div>
-			<div class="score-banner">
-				<div class="score-left">
-					<div class="score-title">${esc(t('report.overallPostureTitle'))}</div>
-					<div class="score-sub">${esc(t('report.scoreSub'))}</div>
-					${notice ? '<strong class="score-notice">' + esc(notice) + '</strong>' : ''}
+			<section class="result-summary">
+				<div class="score-banner">
+					<h2>${esc(results.domain)}</h2>
+					<div class="score-total"><strong class="score-number ${esc(scoreCls)}">${esc(overall)}</strong>${overall === '—' ? '' : ' / 100'}</div>
 				</div>
-				<div class="score-number ${esc(scoreCls)}">${esc(overall)}</div>
-			</div>
-			<div class="score-breakdown">${chipHtml}</div>
-			${dnsHtml ? '<ul class="dns-scores">' + dnsHtml + '</ul>' : ''}
-			<div class="score-history">
+				${notice ? `<p class="score-notice">${esc(notice)}</p>` : ''}
+				${summary}
+			</section>
+			<details class="result-panel check-details">
+				<summary>${esc(copy.details)}</summary>
+				${err}
+				<div class="report-grid">
+					${mkSection('DMARC', dmarcStatus, results.dmarc.record ? values({ records: [results.source?.recordName, results.dmarc.record].filter(Boolean) }) : '')}
+					${mkSection('SPF', spfStatus, findings(results.spf))}
+					${mkSection('DKIM', keyStatus, explicitlyNoMailProfile ? '' : renderSelectors(dkim, copy))}
+					${mkSection('MX', mxStatus, values(mx))}
+					${mkSection('CAA', caaStatus, values(caa))}
+					${mkSection('DNSSEC', dsStatus, values({ records: dnssec.ds }))}
+					${mkSection('NS', dnsHosting.ns?.join(', ') || unknown, dnsHostLinks)}
+					${mkSection('BIMI', explicitlyNoMailProfile ? t('mx.notApplicable') : results.bimi.unavailable ? unknown : results.bimi.record ? statusText('configured') : statusText('optionalMissing'), findings(results.bimi))}
+					${scope ? mkSection(t('section.registrar'), results.registrar.registrar || unknown, findings(results.registrar)) : ''}
+					${scope ? mkSection(t('section.httpsReference'), statusText('lightcheck'), findings(results.web)) : ''}
+					${results.subdomains.enabled ? mkSection(t('section.subdomainOptional'), String(results.subdomains.found?.length || 0), findings(results.subdomains)) : ''}
+				</div>
+				${dnsHtml ? '<ul class="dns-scores">' + dnsHtml + '</ul>' : ''}
+				${mx.isNullMx ? '' : mkSection('MTA-STS / DANE / TLS-RPT', t('label.evidence'), findings(sts))}
+				<details class="repro-details">
+					<summary>${esc(t('report.repro.records'))}</summary>
+					<div class="muted">${esc(metaTimestamp)} · ${esc(metaResolver)}</div>
+					${recordHtml}
+				</details>
+				<p class="footnote">${esc(t('report.publicDnsOnlyFootnote'))}</p>
+			</details>
+			${setup ? `<details class="result-panel setup-details">
+				<summary>${esc(copy.guide)}</summary>
+				${setup}
+			</details>` : ''}
+			<details class="result-panel score-history">
+				<summary>${esc(copy.files)}</summary>
 				<div class="export-actions">
 					<button type="button" class="btn-ghost save-score">${esc(labels.save)}</button>
 					<button type="button" class="btn-ghost compare-score">${esc(labels.compare)}</button>
+					<button type="button" class="btn-ghost export-json">${esc(t('report.export.json'))}</button>
+					<button type="button" class="btn-ghost export-md">${esc(t('report.export.md'))}</button>
 				</div>
 				<div class="muted tiny">v${esc(snapshot.version)} · ${esc(labels.historyHint)}</div>
 				<div class="score-delta" aria-live="polite"></div>
-			</div>
-			${trustHtml}
-			${readinessHtml}
-			${providerHtml}
-			${fixupHtml}
-			${guideHtml}
-			<div class="summary-stack">
-				${topHtml}
-				${err}
-			</div>
-			<div class="grid two mt-12 report-grid">
-				${mkSection('DMARC', results.dmarc?.unavailable || results.source?.classification === 'unavailable' ? statusText('unverified') : results.dmarc && results.dmarc.record ? statusText('configured') : statusText('missing'), dmarcBody)}
-				${mkSection('SPF', results.spf?.unavailable ? statusText('unverified') : (results.spf && results.spf.records && results.spf.records.length) ? `TXT ${results.spf.records.length}` : statusText('missing'), spfBody)}
-				${mkSection(
-					'DKIM',
-					explicitlyNoMailProfile
-						? t('mx.notApplicable')
-						: (results.dkim && Array.isArray(results.dkim.selectors) && results.dkim.selectors.length)
-						? t('status.candidates').replace('{n}', String(results.dkim.selectors.length))
-						: statusText('unverified'),
-					dkimBody
-				)}
-				${mkSection('BIMI', explicitlyNoMailProfile ? t('mx.notApplicable') : (results.bimi && results.bimi.record) ? statusText('configured') : statusText('optionalMissing'), bimiBody)}
-				${mkSection('MX', (results.mx && results.mx.records && results.mx.records.length) ? `MX ${results.mx.records.length}` : statusText('none'), mxBody)}
-				${mkSection('MTA-STS / DANE / TLS-RPT', mtaStatus, mtaBody)}
-				${mkSection(t('section.dnsHosting'), dnsHostStatus, dnsHostBody)}
-				${mkSection(t('section.registrar'), registrarStatus, registrarBody)}
-				${mkSection('CAA', (results.caa && results.caa.records && results.caa.records.length) ? statusText('configured') : statusText('optionalNone'), caaBody)}
-				${mkSection('DNSSEC', (results.dnssec && results.dnssec.ds && results.dnssec.ds.length) ? statusText('likelyEnabled') : statusText('optionalMissing'), dnssecBody)}
-				${mkSection(t('section.httpsReference'), externalProbesEnabled ? statusText('lightcheck') : statusText('disabled'), webBody)}
-				${mkSection(t('section.subdomainOptional'), (results.subdomains && results.subdomains.enabled) ? statusText('enabled') : statusText('disabled'), subBody)}
-			</div>
-			${reproHtml}
-			<p class="footnote">${esc(t('report.publicDnsOnlyFootnote'))}</p>
+			</details>
 		`);
 
 		wireExportButtons(results);

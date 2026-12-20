@@ -98,7 +98,6 @@ const {
 const renderer = createRenderer({
 	esc,
 	getLang,
-	getDmarcRuaExampleHtml: () => buildDmarcRuaExampleHtml(),
 	isJa,
 	report,
 	sanitizeUrl,
@@ -135,38 +134,6 @@ const runDiagnosis = createDiagnosisRunner({
 	tr,
 	trf
 });
-
-function buildDmarcRuaExampleHtml() {
-	const whyText = t('rua.card.why');
-	const specLabel = esc(t('rua.link.spec'));
-	const specUrl = 'rua_service.html';
-	const summaryHtml = t('rua.example.summary.html');
-	const noteHtml = t('rua.example.note.html');
-	const exampleText = esc(t('rua.example.block'));
-
-	const specLink = `<a href="${esc(specUrl)}">${specLabel}</a>`;
-	const linksHtml = `
-		<div class="tiny muted mt-6">
-			${specLink}
-		</div>
-	`;
-	const exampleHtml = `
-		<div class="mini-title mt-10">${summaryHtml}</div>
-		<div class="mono tiny">${exampleText}</div>
-		<div class="tiny muted">${noteHtml}</div>
-	`;
-	const detailHtml = `<div class="tiny">${esc(whyText)}</div>${linksHtml}${exampleHtml}`;
-	const detail = detailJaOr(
-		mkDetail(
-			'RUA集約レポートの受信設定',
-			whyText,
-			'',
-			{ adviceHtml: `${linksHtml}${exampleHtml}` }
-		),
-		detailHtml
-	);
-	return mkFindingRich('low', tr('RUA集約レポート（DMARC）', 'RUA aggregate reports (DMARC)'), detail, '', false);
-}
 
 function getDohProviderById(id) {
 	return DOH_PROVIDERS.find((provider) => provider.id === id) || DOH_PROVIDERS[0];
