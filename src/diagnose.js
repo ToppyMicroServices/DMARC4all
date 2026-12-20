@@ -403,15 +403,22 @@ export function createDiagnosisRunner(deps) {
 
 				let advice = '運用方針と例外を確認';
 				if (p === 'none') advice = 'ruaを確認しつつ段階強化';
-				if (p === 'quarantine') advice = '運用影響を見つつrejectを検討';
+				if (p === 'quarantine') advice = '正規のメールが隔離されていないか確認し、問題がなければ p=reject への移行を検討してください。';
 				if (p === 'reject') advice = 'sp/例外/アラインメントを確認';
 				if (!rua) advice += ' / rua追加を検討';
 				if (sp && sp.toLowerCase() === 'none') advice += ' / spを見直し';
 				if (pct && pct !== '100') advice += ` / pct=${pct}`;
+				const policyMeaning = p === 'quarantine'
+					? 'DMARC認証に失敗したメールを、不審なメールとして扱う方針です。迷惑メールフォルダーへの振り分けなど、実際の処理は受信側が決めます。'
+					: p === 'reject'
+						? 'DMARC認証に失敗したメールを拒否するよう求める方針です。最終的な処理は受信側が決めます。'
+						: p === 'none'
+							? 'DMARC認証に失敗しても、隔離や拒否を求めない設定です。'
+							: 'このレコードから、DMARC認証に失敗したメールの扱いは判断できません。';
 				const detail = detailJaOr(
 					mkDetail(
 						`p=${pLabel}`,
-						'DMARC方針が受信時の扱いに直結する',
+						policyMeaning,
 						advice
 					),
 					legacyDetail
@@ -589,7 +596,7 @@ export function createDiagnosisRunner(deps) {
 							'low',
 							t('spf.all.minus.title'),
 							detailJaOr(
-								mkDetail('-all', 'Failで拒否される', '送信元の漏れがないか確認'),
+								mkDetail('-all', 'どの許可条件にも当てはまらない送信元のSPF判定は Fail（認証失敗）です。メールを拒否するかは受信側が決めます。', '正規の送信サーバーや外部配信サービスがSPFに漏れなく含まれているか確認してください。'),
 								t('spf.all.minus.detail')
 							),
 							spf

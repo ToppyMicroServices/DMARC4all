@@ -126,7 +126,7 @@
   "form.resolverNotice": "この診断では {resolver} に問い合わせるため、入力したドメイン名が第三者から見える可能性があります。",
   "form.resolver.customError": "HTTPSで始まる有効なDoH URLを入力してください。",
   "label.confidence": "信頼度",
-  "label.why": "なぜ必要か",
+  "label.why": "この判定の意味",
   "confidence.high": "高",
   "confidence.medium": "中",
   "confidence.low": "低",
