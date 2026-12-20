@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-const CACHE_VERSION = 'v41';
+const CACHE_VERSION = 'v42';
 const SHELL_CACHE = `dmarc4all-shell-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline.html';
 
@@ -47,7 +47,7 @@ const PRECACHE_PATHS = [
 	'/schemas/cli-output.schema.json',
 	'/schemas/cli-output-1.0.0.schema.json',
 	'/examples/diagnosis-result.example.json',
-	'/app.js?v=23',
+	'/app.js?v=24',
 	'/header_analyzer.js?v=23',
 	'/rua_analyzer.js?v=23',
 	'/authentication_graph.js?v=23',
@@ -55,6 +55,7 @@ const PRECACHE_PATHS = [
 	'/site.js?v=23',
 	'/manifest.webmanifest?v=4',
 	'/styles.css?v=23',
+	'/styles.css?v=24',
 	'/favicon.ico',
 	'/apple-touch-icon.png',
 	'/icon-192.png',
@@ -66,14 +67,14 @@ const PRECACHE_PATHS = [
 	'/vendor/fast-xml-parser.min.js',
 	'/rua_config.js',
 	'/rua_i18n.js?v=8',
-	'/src/core.js?v=23',
+	'/src/core.js?v=24',
 	'/src/authentication-core.js?v=23',
 	'/src/authentication-graph.js?v=23',
 	'/src/authentication-graph-i18n.js?v=23',
 	'/src/header-analyzer-i18n.js?v=23',
 	'/src/automation.js',
 	'/src/cli-contract.js',
-	'/src/diagnose.js?v=23',
+	'/src/diagnose.js?v=24',
 	'/src/diagnostics.js?v=23',
 	'/src/dom.js?v=23',
 	'/src/i18n.js?v=23',
@@ -81,9 +82,9 @@ const PRECACHE_PATHS = [
 	'/src/transport.js?v=23',
 	'/src/dns-score.js?v=23',
 	'/src/score-history.js?v=23',
-	'/src/score-labels.js?v=23',
-	'/src/result-copy.js?v=24',
-	'/src/result-rows.js?v=24',
+	'/src/score-labels.js?v=24',
+	'/src/result-copy.js?v=25',
+	'/src/result-rows.js?v=25',
 	'/src/tlsrpt-i18n.js?v=23',
 	'/src/local-export.js?v=23',
 	'/src/message-analysis.js?v=23',
@@ -93,7 +94,7 @@ const PRECACHE_PATHS = [
 	'/src/tool-i18n.js?v=23',
 	'/src/pwa.js?v=23',
 	'/src/portable-report.js?v=23',
-	'/src/render.js?v=23',
+	'/src/render.js?v=24',
 	'/src/safe-html.js?v=23',
 	'/i18n/de.js?v=25',
 	'/i18n/de_extra.js?v=23',
@@ -109,7 +110,7 @@ const PRECACHE_PATHS = [
 	'/i18n/extra_tr_my.js?v=23',
 	'/i18n/id.js?v=25',
 	'/i18n/id_extra.js?v=23',
-	'/i18n/ja.js?v=26',
+	'/i18n/ja.js?v=27',
 	'/i18n/km.js?v=25',
 	'/i18n/km_extra.js?v=23',
 	'/i18n/ko.js?v=25',

@@ -34,7 +34,7 @@ test('score export and local comparison distinguish an unchecked 100 from observ
 	await page.locator('#domain').fill('example.org');
 	await page.locator('#go-deep-btn').click();
 	await expect(page.locator('.score-number')).toHaveText('100');
-	await expect(page.locator('.score-notice')).toContainText('暫定スコア');
+	await expect(page.locator('.score-total .score-status')).toHaveText('暫定');
 	await expect(page.locator('.score-notice')).toContainText('MTA-STS');
 	expect(external).toEqual([]);
 	await page.locator('.advanced-options > summary').click();

@@ -15,6 +15,6 @@
  */
 
 import { registerPwa } from './src/pwa.js?v=23';
-import './src/core.js?v=23';
+import './src/core.js?v=24';
 
 registerPwa();

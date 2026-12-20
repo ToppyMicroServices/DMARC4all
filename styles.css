@@ -1419,11 +1419,24 @@ html[data-resolver-mode="auto"] #resolver-error {
 }
 .score-banner h2 { font-size: clamp(18px, 2vw, 23px); margin: 0; font-weight: 600; }
 .score-total {
-  white-space: nowrap;
+  min-width: 0;
   color: var(--muted);
   font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
+.score-label {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.score-status {
+  display: inline-block;
+  margin-inline-start: 0.5em;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--warn);
+}
+.score-scope { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
 .score-number { font-size: clamp(36px, 5vw, 48px); line-height: 1.1; letter-spacing: -0.04em; }
 .score-number.good { color: var(--success); }
 .score-number.warn, .points { color: var(--warn); }
@@ -1456,6 +1469,7 @@ div.check-row { padding: 12px 0; }
 div.selector-row { padding-block: 12px; }
 .selector-row code { color: var(--accent-bright); margin-inline-end: 6px; }
 .selector-row span { color: var(--ink-soft); }
+.selector-note { margin: 8px 0 12px 14px; font-size: 14px; }
 .check-row .mono { margin-block: 8px; }
 @media (max-width: 760px) {
   .report-root { scroll-margin-top: 10px; }

@@ -28,7 +28,8 @@ test('all public pages keep the monitor shell within responsive viewports', asyn
 			}));
 			expect(state.background, `${path} background at ${width}px`).toBe('rgb(14, 27, 50)');
 			expect(state.overflow, `${path} overflow at ${width}px`).toBeLessThanOrEqual(1);
-			expect(state.stylesheet, `${path} stylesheet at ${width}px`).toContain('styles.css?v=23');
+			const styleVersion = ['index.html', 'index_enterprise.html'].includes(path) ? 24 : 23;
+			expect(state.stylesheet, `${path} stylesheet at ${width}px`).toContain(`styles.css?v=${styleVersion}`);
 		}
 	}
 });

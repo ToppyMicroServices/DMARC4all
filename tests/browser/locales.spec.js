@@ -67,6 +67,8 @@ test('the score shows confirmed DNS deductions and keeps the policy local', asyn
 	await expect(page.locator('.dns-scores')).toContainText('−5');
 	await expect(page.locator('.dns-scores')).toContainText('−2');
 	await expect(page.locator('.score-number')).toHaveText('72');
+	await expect(page.locator('.score-total .score-status')).toHaveText('暫定');
+	await expect(page.locator('.score-notice')).toContainText('貼り付けたポリシー');
 	await expect(page.locator('.score-breakdown')).toContainText('−18');
 	expect(unexpected).toEqual([]);
 });

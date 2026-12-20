@@ -1,11 +1,11 @@
 const labels = {
 	ja: {
-		provisional: '暫定スコア', unresolved: '未確認',
-		save: 'スコアを保存', compare: '以前のスコアと比較',
-		invalid: '同じドメイン・同じ採点バージョンの過去のスコアファイル（64 KiB 以下）を選んでください。',
-		incomparable: '比較には、メールの利用形態が同じで、すべての項目を自動で確認した結果が必要です。',
-		change: '得点の変化', unchanged: '減点内容に変化はありません。',
-		historyHint: '過去のスコアとこの端末で比較します。ファイルは送信されません。'
+		provisional: '暫定', unresolved: '未確認',
+		save: 'スコアを保存', compare: '以前の診断と比較',
+		invalid: '同じドメインを同じ採点ルールで診断した、以前のスコアファイル（64 KiB 以下）を選んでください。',
+		incomparable: '比較には、メールの利用形態が同じで、対象をすべて自動で確認できた診断結果が必要です。',
+		change: 'スコアの差', unchanged: '減点内容に変化はありません。',
+		historyHint: 'スコアの比較はこの端末内で行います。'
 	},
 	en: {
 		provisional: 'Provisional', unresolved: 'Unverified',
