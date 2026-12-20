@@ -20,8 +20,8 @@ import { isExplicitNoMailProfile, spfHasAllQualifier } from './diagnostics.js?v=
 import { scoreLabels } from './score-labels.js?v=24';
 import { scoreSnapshot, readEarlierScore } from './score-history.js?v=23';
 
-import { deductionRows, keyOutcome } from './result-rows.js?v=25';
-import { japaneseResult, resultCopy } from './result-copy.js?v=25';
+import { deductionRows, keyOutcome } from './result-rows.js?v=26';
+import { resultCopy } from './result-copy.js?v=26';
 
 export function createRenderer(deps) {
 	const {
@@ -137,9 +137,8 @@ export function createRenderer(deps) {
 		const resolver = meta.resolver || t('report.repro.resolverUnknown');
 		const overall = results.score?.overall ?? '—';
 		const snapshot = scoreSnapshot(results);
-		const notice = scoreNotice(snapshot);
-
 		const copy = resultCopy(getLang());
+		const notice = scoreNotice(snapshot, copy);
 		const rows = deductionRows(results, getLang(), t);
 		const provisional = overall !== '—' && snapshot.unresolved.length > 0;
 		const summary = rows.length
@@ -180,7 +179,7 @@ export function createRenderer(deps) {
 			`- ${t('form.domain')}: ${results.domain}`,
 			`- ${t('report.repro.time')}: ${timestamp}`,
 			`- ${t('report.repro.resolver')}: ${resolver}`,
-			`- ${t('report.overallPostureTitle')}: ${overall === '—' ? (isJa() ? japaneseResult.unavailable : overall) : overall + '/100'}${provisional ? ' (' + scoreLabels(getLang()).provisional + ')' : ''}`,
+			`- ${copy.scoreTitle}: ${overall === '—' ? copy.unavailable : overall + '/100'}${provisional ? ' (' + scoreLabels(getLang()).provisional + ')' : ''}`,
 			...(notice ? ['- ' + notice] : []),
 			'',
 			`## ${copy.heading}`,
@@ -196,25 +195,18 @@ export function createRenderer(deps) {
 
 	function noDeductionsCopy(overall, provisional, copy) {
 		if (overall === '—') return copy.retry;
-		if (provisional && isJa()) return japaneseResult.provisionalClean;
-		return copy.clean;
+		return provisional ? copy.provisionalClean : copy.clean;
 	}
 
-	function scoreNotice(snapshot) {
+	function scoreNotice(snapshot, copy) {
 		if (!snapshot.unresolved.length || snapshot.overall === null) return '';
-		if (isJa()) {
-			const names = snapshot.unresolved
-				.filter(name => !(snapshot.manual && name === 'MTA-STS'))
-				.map(name => name === 'TXT · DKIM' ? 'DKIM の一部のセレクター' : name.replace(/^TXT · (.+)$/, '$1 の TXT レコード'));
-			return [
-				names.length && '未確認　' + names.join('、'),
-				snapshot.manual && japaneseResult.manualPolicy
-			].filter(Boolean).join(' ');
-		}
+		const names = snapshot.unresolved
+			.filter(name => !(snapshot.manual && name === 'MTA-STS'))
+			.map(name => name === 'TXT · DKIM' ? copy.dkimPartial : name.replace(/^TXT · (.+)$/, '$1 TXT'));
 		return [
-			snapshot.manual && t('transport.manual'),
-			scoreLabels(getLang()).unresolved + ' — ' + snapshot.unresolved.join(', ')
-		].filter(Boolean).join(' · ');
+			names.length && scoreLabels(getLang()).unresolved + ' · ' + names.join(isJa() ? '、' : ', '),
+			snapshot.manual && copy.manualPolicy
+		].filter(Boolean).join(' ');
 	}
 
 	function wireScoreHistory(snapshot) {
@@ -308,18 +300,17 @@ export function createRenderer(deps) {
 	}
 
 	function renderSelectors(dkim, copy) {
-		const japanese = isJa() ? japaneseResult : null;
 		const items = (dkim.observations || []).filter(item => item.target || item.state !== 'missing');
 		const rows = items.map(({ selector, target, state }) => {
-			const summary = `<code>${esc(selector)}</code> <span>${esc(keyOutcome(state, copy, t, japanese, target))}</span>`;
+			const summary = `<code>${esc(selector)}</code> <span>${esc(keyOutcome(state, copy, t, target))}</span>`;
 			if (!target) return `<div class="selector-row">${summary}</div>`;
 			return `<details class="selector-row">
 				<summary>${summary}</summary>
-				<div class="mono">${japanese ? 'CNAME の委任先　' : 'CNAME → '}${esc(target)}</div>
+				<div class="mono">${isJa() ? 'CNAME の委任先　' : 'CNAME → '}${esc(target)}</div>
 			</details>`;
 		}).join('');
-		const explain = japanese && dkim.confirmedSelectors?.length && items.some(item => item.target && item.state === 'missing');
-		return rows + (explain ? `<p class="selector-note muted">${esc(japanese.delegatedNote)}</p>` : '');
+		const explain = dkim.confirmedSelectors?.length && items.some(item => item.target && item.state === 'missing');
+		return rows + (explain ? `<p class="selector-note muted">${esc(copy.delegatedNote)}</p>` : '');
 	}
 
 	function classifyScore(score) {
@@ -649,7 +640,7 @@ export function createRenderer(deps) {
 			: '';
 
 		const copy = resultCopy(getLang());
-		const japanese = isJa() ? japaneseResult : null;
+		const japanese = isJa();
 		const rows = deductionRows(results, getLang(), t);
 		const findings = part => part?.findings?.join('') || '';
 		const values = part => part?.records?.length
@@ -658,8 +649,8 @@ export function createRenderer(deps) {
 		const { dkim, mx, caa, dnsHosting, dnssec, mta_sts: sts } = results;
 		const keys = dkim.confirmedSelectors || [];
 		const keyStatus = explicitlyNoMailProfile ? t('mx.notApplicable')
-			: keys.length ? (japanese ? `公開鍵を確認した候補は ${keys.length} 件` : copy.keyFound + ' · ' + keys.join(', '))
-			: dkim.unavailable ? unknown : copy.sample;
+			: keys.length ? copy.keyFound
+			: dkim.unavailable ? copy.lookupFailed : copy.sample;
 		const count = (n, prefix = '') => japanese ? `${prefix}${n} 件` : prefix + String(n);
 		const mxStatus = !mx.state ? unknown : mx.isNullMx ? (japanese ? '受信しない設定（Null MX）' : 'Null MX')
 			: mx.nullMxConflict ? t('mx.nullConflict.title')
@@ -689,7 +680,7 @@ export function createRenderer(deps) {
 		const overall = results.score?.overall ?? '—';
 		const snapshot = scoreSnapshot(results);
 		const labels = scoreLabels(getLang());
-		const notice = scoreNotice(snapshot);
+		const notice = scoreNotice(snapshot, copy);
 		const provisional = overall !== '—' && snapshot.unresolved.length > 0;
 		const scoreCls = overall === '—' || provisional ? 'warn' : classifyScore(overall);
 		const summary = rows.length ? `
@@ -719,13 +710,13 @@ export function createRenderer(deps) {
 				<div class="score-banner">
 					<h2>${esc(results.domain)}</h2>
 					<div class="score-total">
-						<span class="score-label">${esc(t('report.overallPostureTitle'))}</span>
+						<span class="score-label">${esc(copy.scoreTitle)}</span>
 						<strong class="score-number ${esc(scoreCls)}">${esc(overall)}</strong>${overall === '—' ? '' : ' / 100'}
 						${provisional ? `<span class="score-status">${esc(labels.provisional)}</span>` : ''}
-						${overall === '—' && japanese ? `<span class="score-status">${esc(japanese.unavailable)}</span>` : ''}
+						${overall === '—' ? `<span class="score-status">${esc(copy.unavailable)}</span>` : ''}
 					</div>
 				</div>
-				${overall !== '—' && japanese ? `<p class="score-scope">${esc(japanese.scope)}</p>` : ''}
+				${overall !== '—' ? `<p class="score-scope">${esc(copy.scope)}</p>` : ''}
 				${notice ? `<p class="score-notice">${esc(notice)}</p>` : ''}
 				${summary}
 			</section>

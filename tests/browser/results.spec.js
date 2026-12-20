@@ -71,7 +71,7 @@ test('only losses lead, and each selector has its own DNS evidence', async ({ pa
 	await keys.locator('summary').filter({ hasText: 'selector2' }).click();
 	await expect(keys.locator('.mono:visible')).toHaveText('CNAME の委任先　unused.example.net');
 	await expect(keys.filter({ hasText: '未設定' })).toHaveCount(0);
-	await expect(page.locator('.selector-note')).toContainText('鍵の有無では減点しません');
+	await expect(page.locator('.selector-note')).toHaveText(resultCopy('ja').delegatedNote);
 	await expect(page.locator('#report')).not.toContainText(/なぜ必要か|対策のヒント|未確認セレクタあり|送信基盤やヘッダで確認/);
 	for (const field of ['MX', 'CAA']) {
 		const entry = page.locator('.check-row').filter({ has: page.getByText(field, { exact: true }) });
