@@ -81,16 +81,16 @@ test('landing switches every locale without duplicated headings or overflow', as
 			const copy = await page.evaluate(() => ({
 				pill: document.querySelector('.hero .pill')?.textContent?.trim() || '',
 				title: document.querySelector('.hero h1')?.textContent?.trim() || '',
-				formTitle: document.querySelector('.form-card h2')?.textContent?.trim() || '',
+				domainLabel: document.querySelector('label[for="domain"]')?.textContent?.trim() || '',
 				action: document.querySelector('#go-deep-btn')?.textContent?.trim() || '',
 				navOverflow: Math.max(...Array.from(document.querySelectorAll('.brand-tool-link'), link => link.scrollWidth - link.clientWidth)),
 				overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
 			}));
 
 			expect(copy.pill, `${lang} pill at ${width}px`).not.toMatch(/DNS/i);
-			expect(copy.pill, `${lang} pill at ${width}px`).not.toBe(copy.formTitle);
+			expect(copy.pill, `${lang} pill at ${width}px`).not.toBe(copy.domainLabel);
 			expect(copy.title, `${lang} title at ${width}px`).not.toBe('');
-			expect(copy.formTitle, `${lang} form title at ${width}px`).not.toBe('');
+			expect(copy.domainLabel, `${lang} domain label at ${width}px`).not.toBe('');
 			expect(copy.action, `${lang} action at ${width}px`).not.toBe('');
 			expect(copy.navOverflow, lang + ' navigation at ' + width + 'px').toBeLessThanOrEqual(1);
 			expect(copy.overflow, `${lang} overflow at ${width}px`).toBeLessThanOrEqual(1);
@@ -110,6 +110,12 @@ test('beginner flow is direct and hides optional network and scan controls by de
 	await expect(page.locator('.hero-proof-grid, .hero-badges')).toHaveCount(0);
 	await expect(page.locator('#subdomain-scan')).not.toBeVisible();
 	await expect(page.locator('#external-probes')).not.toBeVisible();
+	await expect(page.locator('.diagnosis-entry input, .diagnosis-entry button')).toHaveCount(2);
+	await expect(page.locator('#domain')).toHaveAttribute('inputmode', 'url');
+	await expect(page.locator('#quick-check-form > .diagnosis-entry + .advanced-options')).toHaveCount(1);
+	await expect(page.locator('main + footer:last-child .form-notes')).toHaveCount(1);
+	await expect(page.locator('main .form-notes')).toHaveCount(0);
+	await expect(page.locator('footer .form-notes a[data-i18n="links.standards"]')).toHaveCount(1);
 
 	await advanced.locator(':scope > summary').click();
 	await expect(page.locator('#policy-text')).toBeHidden();

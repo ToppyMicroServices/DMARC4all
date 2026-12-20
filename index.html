@@ -131,79 +131,64 @@
           <p class="hero-description" data-i18n="hero.tagline">公開DNSから、送信元の認証と受信時の暗号化に関わる設定を調べます。</p>
         </div>
         <div class="hero-panel">
-          <div class="card form-card">
-            <div class="form-card-header">
-              <div>
-                <h2 class="m-0-0-6" data-i18n="form.title">ドメインを入力</h2>
-              </div>
-            </div>
-            <form id="quick-check-form">
+          <form id="quick-check-form">
+            <div class="card form-card diagnosis-entry">
               <div>
                 <label for="domain" data-i18n="form.domain">ドメイン</label>
-                <input id="domain" name="domain" placeholder="example.com" required>
+                <input id="domain" name="domain" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="example.com" required>
               </div>
-              <div class="sts-option" hidden>
-                <label class="flex-label">
-                  <input type="checkbox" id="worker-policy" class="w-auto" checked>
-                  <span data-i18n="transport.auto">Cloudflare Workers で MTA-STS を自動確認</span>
-                </label>
-                <p class="tiny muted" data-i18n="transport.disclosure">有効な TXT がある場合、ドメイン名だけを送信して公開ポリシーを取得します。</p>
-              </div>
-              <details class="advanced-options">
-                <summary data-i18n="form.advancedSettings">詳細設定</summary>
-                <div class="advanced-options-body">
-                  <div class="form-option-group">
-                <label class="flex-label">
-                  <input type="checkbox" id="subdomain-scan" class="w-auto"> <span data-i18n="form.subdomain">サブドメインも確認する（任意）</span>
-                </label>
-                <label class="flex-label">
-                  <input type="checkbox" id="dnsbl-check" class="w-auto"> <span data-i18n="form.dnsbl">DNSブロックリストも確認する（任意・時間がかかる場合があります）</span>
-                </label>
-                <label class="flex-label">
-                  <input type="checkbox" id="external-probes" class="w-auto" disabled> <span data-i18n="form.externalProbes">ウェブサイトとドメイン登録情報も確認する（任意）</span>
-                </label>
+              <button type="submit" id="go-deep-btn" class="btn-gradient" data-i18n="form.deep" disabled>診断する</button>
+            </div>
+            <details class="advanced-options">
+              <summary data-i18n="form.advancedSettings">詳細設定</summary>
+              <div class="advanced-options-body">
+                <div class="form-option-group">
+                  <div class="sts-option" hidden>
+                    <label class="flex-label">
+                      <input type="checkbox" id="worker-policy" class="w-auto" checked>
+                      <span data-i18n="transport.auto">Cloudflare Workers で MTA-STS を自動確認</span>
+                    </label>
+                    <p class="tiny muted" data-i18n="transport.disclosure">有効な TXT がある場合、ドメイン名だけを送信して公開ポリシーを取得します。</p>
                   </div>
-
-                  <details class="policy-input">
-                    <summary data-i18n="transport.paste" id="policy-label">MTA-STSのポリシー本文を貼り付ける（任意）</summary>
-                    <p class="tiny muted" id="policy-help" data-i18n="transport.stsHint"></p>
-                    <textarea id="policy-text" aria-labelledby="policy-label" aria-describedby="policy-help" rows="4" autocomplete="off" spellcheck="false" placeholder="version: STSv1&#10;mode: …&#10;mx: …&#10;max_age: …"></textarea>
-                  </details>
-                  <div class="resolver-panel">
-                <div class="resolver-panel-head">
-                  <label for="resolver-select" data-i18n="form.resolver">DNSリゾルバ（DoH）</label>
-                  <span class="resolver-mode-badge">DoH</span>
+                  <label class="flex-label">
+                    <input type="checkbox" id="subdomain-scan" class="w-auto"> <span data-i18n="form.subdomain">サブドメインも確認する（任意）</span>
+                  </label>
+                  <p class="tiny muted" data-i18n="form.subdomainNote">サブドメインの確認は小規模に限り、自身が管理するドメインまたは明示的な許可を得た範囲でのみ利用してください。</p>
+                  <label class="flex-label">
+                    <input type="checkbox" id="dnsbl-check" class="w-auto"> <span data-i18n="form.dnsbl">DNSブロックリストも確認する（任意・時間がかかる場合があります）</span>
+                  </label>
+                  <label class="flex-label">
+                    <input type="checkbox" id="external-probes" class="w-auto" disabled> <span data-i18n="form.externalProbes">ウェブサイトとドメイン登録情報も確認する（任意）</span>
+                  </label>
                 </div>
-                <div class="resolver-controls">
-                  <div>
+                <details class="policy-input">
+                  <summary data-i18n="transport.paste" id="policy-label">MTA-STSのポリシー本文を貼り付ける（任意）</summary>
+                  <p class="tiny muted" id="policy-help" data-i18n="transport.stsHint"></p>
+                  <textarea id="policy-text" aria-labelledby="policy-label" aria-describedby="policy-help" rows="4" autocomplete="off" spellcheck="false" placeholder="version: STSv1&#10;mode: …&#10;mx: …&#10;max_age: …"></textarea>
+                </details>
+                <div class="resolver-panel">
+                  <div class="resolver-panel-head">
+                    <label for="resolver-select" data-i18n="form.resolver">DNSリゾルバ（DoH）</label>
+                    <span class="resolver-mode-badge">DoH</span>
+                  </div>
+                  <div class="resolver-controls">
                     <select id="resolver-select">
                       <option value="cloudflare" data-i18n="form.resolver.cloudflare">Cloudflare</option>
                       <option value="quad9" data-i18n="form.resolver.quad9">Quad9</option>
                       <option value="google" data-i18n="form.resolver.google">Google</option>
                       <option value="custom" data-i18n="form.resolver.custom">カスタム（URL）</option>
                     </select>
+                    <div id="resolver-custom-wrap" class="hidden">
+                      <label for="resolver-custom" data-i18n="form.resolver.customLabel">カスタムDoH URL</label>
+                      <input id="resolver-custom" data-i18n-placeholder="form.resolver.customPlaceholder" placeholder="https://example.com/dns-query">
+                      <p class="tiny muted mt-6" data-i18n="form.resolver.customHint">自前のDoH（HTTPS）を指定できます</p>
+                    </div>
                   </div>
-                  <div id="resolver-custom-wrap" class="hidden">
-                    <label for="resolver-custom" data-i18n="form.resolver.customLabel">カスタムDoH URL</label>
-                    <input id="resolver-custom" data-i18n-placeholder="form.resolver.customPlaceholder" placeholder="https://example.com/dns-query">
-                    <p class="tiny muted mt-6" data-i18n="form.resolver.customHint">自前のDoH（HTTPS）を指定できます</p>
-                  </div>
+                  <p class="tiny text-warn" id="resolver-error"></p>
                 </div>
-                <p class="tiny text-warn" id="resolver-error"></p>
-                  </div>
-                </div>
-              </details>
-              <div class="grid">
-                <button type="submit" id="go-deep-btn" class="btn-gradient" data-i18n="form.deep" disabled>診断する</button>
               </div>
-              <details class="form-notes">
-                <summary data-i18n="form.moreInfo">通信先とプライバシー</summary>
-                <p class="tiny" data-i18n="form.privacy">入力したドメイン名は、選択したDoHリゾルバに送信されます。外部チェックを有効にすると、rdap.orgと転送先のレジストリRDAP、対象ドメインのapex／www／mta-sts HTTPSホスト、BIMI URLにも接続します。個人情報は収集しません。</p>
-                <p class="tiny muted" id="resolver-note"></p>
-                <p class="tiny muted" data-i18n="form.subdomainNote">サブドメインの確認は小規模に限り、自身が管理するドメインまたは明示的な許可を得た範囲でのみ利用してください。</p>
-              </details>
-            </form>
-          </div>
+            </details>
+          </form>
         </div>
         <div class="report-tools">
           <a href="tlsrpt_analyzer.html"><span data-i18n="tools.tls">TLS-RPT を日本語で読む</span><small>JSON · GZIP</small></a>
@@ -215,8 +200,6 @@
             <a href="rua_service.html" data-i18n="rua.link.spec">無料RUAサービス</a>
           </p>
           <p class="tiny muted">
-            <a href="standards_privacy.html" data-i18n="links.standards">標準とプライバシー</a>
-            <span aria-hidden="true"> / </span>
             <a href="dns_provider_guides.html" data-i18n="links.guides">DNS 事業者別ガイド</a>
             <span aria-hidden="true"> / </span>
             <a href="ai_usage.html" data-i18n="links.ai">AI・機械向けアクセス</a>
@@ -234,6 +217,14 @@ rua=mailto:example.com@dmarc4all.toppymicros.com</pre>
       <div id="report" class="report report-root" aria-live="polite"></div>
     </section>
     </main>
+    <footer class="diagnosis-footer">
+      <details class="form-notes">
+        <summary data-i18n="form.moreInfo">通信先とプライバシー</summary>
+        <p class="tiny" data-i18n="form.privacy">入力したドメイン名は、選択したDoHリゾルバに送信されます。外部チェックを有効にすると、rdap.orgと転送先のレジストリRDAP、対象ドメインのapex／www／mta-sts HTTPSホスト、BIMI URLにも接続します。個人情報は収集しません。</p>
+        <p class="tiny muted" id="resolver-note"></p>
+        <a href="standards_privacy.html" data-i18n="links.standards">標準とプライバシー</a>
+      </details>
+    </footer>
   </div>
 </body>
 </html>

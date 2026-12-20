@@ -962,6 +962,33 @@ button:disabled:hover {
 #quick-check-form :is(input, select, textarea) { min-width: 0; max-width: 100%; }
 #quick-check-form .flex-label input { flex-shrink: 0; }
 
+.diagnosis-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+
+.diagnosis-entry::before { content: none; }
+.diagnosis-entry > div { min-width: 0; }
+.diagnosis-entry > button {
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 600px) {
+  .diagnosis-entry { grid-template-columns: minmax(0, 1fr) minmax(8rem, 38%); }
+}
+
+.diagnosis-footer {
+  margin-top: 24px;
+  padding-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.diagnosis-footer p { max-width: 74ch; }
+.diagnosis-footer a { font-size: 13px; text-underline-offset: 3px; }
+
 .form-option-group {
   display: grid;
   gap: 10px;

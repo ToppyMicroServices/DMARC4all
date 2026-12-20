@@ -34,6 +34,7 @@ test('production reads the policy on submit without pasting or enabling extra pr
 	});
 	await page.goto(origin + '/index.html?lang=ja');
 	await expect(page.locator('#worker-policy')).toBeChecked();
+	await expect(page.locator('.advanced-options #worker-policy')).toBeHidden();
 	await page.locator('#domain').fill('example.org');
 	await expect(page.locator('#policy-text')).toBeHidden();
 	expect(calls).toEqual([]);
@@ -46,6 +47,8 @@ test('production reads the policy on submit without pasting or enabling extra pr
 		await expect(page.locator('.score-number')).toHaveText(String(score));
 		await expect(page.locator('.score-notice')).toHaveCount(state === 'unknown' ? 1 : 0);
 	}
+	await page.locator('.advanced-options > summary').click();
+	await expect(page.locator('.advanced-options #worker-policy')).toBeVisible();
 	await page.locator('#worker-policy').uncheck();
 	await page.locator('#go-deep-btn').click();
 	await expect(sts).toHaveAttribute('data-dns-state', 'unchecked');
