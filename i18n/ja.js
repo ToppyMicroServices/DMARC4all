@@ -20,8 +20,8 @@
   window.I18N["ja"] = {
   "lang.label": "言語",
   "hero.pill": "メール認証",
-  "hero.title": "メールの設定を診断",
-  "hero.tagline": "公開DNSをもとに、送信元の認証と受信時の暗号化に関わる設定を確認します。",
+  "hero.title": "Mailサーバ設定診断",
+  "hero.tagline": "DNSの設定をチェックしMailサーバの設定を確認します",
   "hero.free": "完全無料（登録不要）",
   "hero.badge.auth": "SPF / DKIM / DMARC / BIMI",
   "hero.badge.transport": "DNSSEC / MTA-STS / TLS-RPT",

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-const CACHE_VERSION = 'v40';
+const CACHE_VERSION = 'v41';
 const SHELL_CACHE = `dmarc4all-shell-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK = '/offline.html';
 
@@ -109,7 +109,7 @@ const PRECACHE_PATHS = [
 	'/i18n/extra_tr_my.js?v=23',
 	'/i18n/id.js?v=25',
 	'/i18n/id_extra.js?v=23',
-	'/i18n/ja.js?v=25',
+	'/i18n/ja.js?v=26',
 	'/i18n/km.js?v=25',
 	'/i18n/km_extra.js?v=23',
 	'/i18n/ko.js?v=25',
