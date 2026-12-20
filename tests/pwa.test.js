@@ -224,7 +224,7 @@ test('manifest provides installable PNG icons and the service worker precaches t
 		assert.equal(png.readUInt32BE(20), expectedSize);
 	}
 
-	assert.match(serviceWorker, /const CACHE_VERSION = 'v41';/);
+	assert.match(serviceWorker, /const CACHE_VERSION = 'v42';/);
 });
 
 test('release assets bypass an older shell cache before diagnostics are enabled', async () => {
@@ -235,19 +235,19 @@ test('release assets bypass an older shell cache before diagnostics are enabled'
 	const serviceWorker = await readText('sw.js');
 
 	assert.match(index, /href="manifest\.webmanifest\?v=4"/);
-	assert.match(index, /href="styles\.css\?v=23"/);
-	assert.match(index, /src="app\.js\?v=23"/);
+	assert.match(index, /href="styles\.css\?v=24"/);
+	assert.match(index, /src="app\.js\?v=24"/);
 	assert.match(index, /id="external-probes"[^>]*disabled/);
 	assert.match(index, /id="go-deep-btn"[^>]*disabled/);
-	assert.match(enterprise, /src="app\.js\?v=23"/);
+	assert.match(enterprise, /src="app\.js\?v=24"/);
 	assert.match(enterprise, /id="go-deep-btn"[^>]*disabled/);
 	assert.doesNotMatch(index, /src="i18n\/[^"?]+\.js"/);
 	assert.match(app, /from '\.\/src\/pwa\.js\?v=23'/);
-	assert.match(app, /import '\.\/src\/core\.js\?v=23'/);
+	assert.match(app, /import '\.\/src\/core\.js\?v=24'/);
 	assert.match(core, /externalProbes\.disabled = false/);
 	assert.match(core, /goDeepBtn\.disabled = diagnosisInProgress/);
-	assert.match(serviceWorker, /'\/app\.js\?v=23'/);
-	assert.match(serviceWorker, /'\/styles\.css\?v=23'/);
+	assert.match(serviceWorker, /'\/app\.js\?v=24'/);
+	assert.match(serviceWorker, /'\/styles\.css\?v=24'/);
 });
 
 test('all versioned page assets and module imports match the release cache generation', async () => {
@@ -282,6 +282,10 @@ test('all versioned page assets and module imports match the release cache gener
 		}
 	}
 
+	const moduleVersions = new Map([
+		['core.js', 24], ['diagnose.js', 24], ['render.js', 24], ['score-labels.js', 24],
+		['result-rows.js', 25], ['result-copy.js', 25]
+	]);
 	const moduleFiles = [
 		'app.js',
 		'site.js',
@@ -305,9 +309,13 @@ test('all versioned page assets and module imports match the release cache gener
 	for (const file of moduleFiles) {
 		const source = await readText(file);
 		for (const match of source.matchAll(/(?:from\s+|import\s+)['"](\.[^'"]+\.js(?:\?[^'"]*)?)['"]/g)) {
-			const resultModule = /^\.\/result-(rows|copy)\.js\?/.test(match[1]);
-			if (resultModule) assert.ok(precachePaths.includes('/src/' + match[1].slice(2)));
-			assert.match(match[1], resultModule ? /\?v=24$/ : /\?v=23$/, `${file} import ${match[1]} must bypass an older worker cache`);
+			const [path, query] = match[1].split('?');
+			const version = moduleVersions.get(path.split('/').at(-1)) ?? 23;
+			assert.equal(query, `v=${version}`, `${file} import ${match[1]} must bypass an older worker cache`);
+			if (version !== 23) {
+				const key = new URL(match[1], 'https://app.example.org/' + file);
+				assert.ok(precachePaths.includes(key.pathname + key.search));
+			}
 		}
 	}
 });

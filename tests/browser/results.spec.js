@@ -50,8 +50,12 @@ test('only losses lead, and each selector has its own DNS evidence', async ({ pa
 	await expect(summary.locator('li').first()).toContainText('p=none');
 	await expect(summary.locator('li').first()).toContainText('quarantine');
 	await expect(summary.locator('li')).toHaveCount(6);
+	await expect(summary.locator('li').filter({ hasText: '（sp）' })).toContainText('変更不要');
+	await expect(summary.locator('li').filter({ hasText: '（~all）' })).toContainText('ソフトフェイル');
 	await expect(summary.locator('.score-breakdown')).not.toContainText(/DKIM|CAA|送信基盤/);
+	await expect(summary.locator('.score-total .score-status')).toHaveText('暫定');
 	await expect(summary.locator('.score-notice')).toContainText('DKIM');
+	await expect(summary.locator('.score-scope')).toContainText('公開 DNS');
 	await expect(page.locator('.check-details')).not.toHaveAttribute('open', '');
 	await expect(page.locator('.save-score')).toBeHidden();
 	await expect(page.locator('.score-number')).toBeInViewport({ ratio: 1 });
@@ -61,12 +65,13 @@ test('only losses lead, and each selector has its own DNS evidence', async ({ pa
 	const keys = page.locator('.selector-row');
 	await expect(keys).toHaveCount(4);
 	await expect(keys.locator('summary')).toHaveText([
-		'selector1 公開鍵を取得', 'selector2 DNS 応答に公開鍵なし', 's1 失効済み（p= が空）', 's2 DNS 照会が未完了'
+		'selector1 公開鍵あり', 'selector2 委任先に公開鍵なし', 's1 鍵は失効済み（p= が空）', 's2 DNS 照会を完了できず'
 	]);
 	await expect(keys.locator('.mono').first()).toBeHidden();
 	await keys.locator('summary').filter({ hasText: 'selector2' }).click();
-	await expect(keys.locator('.mono:visible')).toHaveText('CNAME → unused.example.net');
+	await expect(keys.locator('.mono:visible')).toHaveText('CNAME の委任先　unused.example.net');
 	await expect(keys.filter({ hasText: '未設定' })).toHaveCount(0);
+	await expect(page.locator('.selector-note')).toContainText('鍵の有無では減点しません');
 	await expect(page.locator('#report')).not.toContainText(/なぜ必要か|対策のヒント|未確認セレクタあり|送信基盤やヘッダで確認/);
 	for (const field of ['MX', 'CAA']) {
 		const entry = page.locator('.check-row').filter({ has: page.getByText(field, { exact: true }) });
@@ -75,6 +80,8 @@ test('only losses lead, and each selector has its own DNS evidence', async ({ pa
 	}
 	await run(true);
 	await expect(summary.locator('.score-number')).toHaveText('—');
+	await expect(summary.locator('.score-total .score-status')).toHaveText('採点できませんでした');
+	await expect(summary.locator('.score-total')).not.toContainText('/ 100');
 	await expect(summary).toContainText(resultCopy('ja').retry);
 	await expect(summary.locator('.points')).toHaveCount(0);
 	await expect(summary).not.toContainText(resultCopy('ja').clean);

@@ -16,11 +16,11 @@
 
 import { dom } from './dom.js?v=23';
 import { esc, sanitizeUrl, setSafeInnerHTML } from './safe-html.js?v=23';
-import { createDiagnosisRunner } from './diagnose.js?v=23';
+import { createDiagnosisRunner } from './diagnose.js?v=24';
 import { normalizeDohUrl, normalizeDomain, dkimLookupHints, runDnsblQuick } from './diagnostics.js?v=23';
 import { currentLanguage, mountLanguageMenu, syncLanguageLinks } from './language.js?v=23';
 import { createI18n } from './i18n.js?v=23';
-import { createRenderer } from './render.js?v=23';
+import { createRenderer } from './render.js?v=24';
 
 const {
 	form,

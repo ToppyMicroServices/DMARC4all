@@ -46,6 +46,22 @@ test('production reads the policy on submit without pasting or enabling extra pr
 		await expect(sts).toHaveAttribute('data-manual', 'false');
 		await expect(page.locator('.score-number')).toHaveText(String(score));
 		await expect(page.locator('.score-notice')).toHaveCount(state === 'unknown' ? 1 : 0);
+		const summary = page.locator('.result-summary');
+		if (value === 'error') {
+			await expect(summary.locator('.deduction-reason')).toContainText('HTTP 526');
+			await expect(summary.locator('.deduction-action')).toContainText('配信元サーバーの TLS 証明書');
+			await expect(summary.locator('.deduction-action code')).toHaveText('https://mta-sts.example.org/.well-known/mta-sts.txt');
+		}
+		if (value === 'timeout') {
+			await expect(summary.locator('.score-total .score-status')).toHaveText('暫定');
+			await expect(summary.locator('.score-notice')).toContainText('MTA-STS');
+			await expect(summary).not.toContainText('HTTP 526');
+			await expect(summary.locator('.score-empty')).toHaveText('確認できた項目に減点はありません。');
+		}
+		if (value === 'enforce') {
+			await expect(summary.locator('.score-total .score-status')).toHaveCount(0);
+			await expect(summary.locator('.score-empty')).toHaveText('今回の診断で減点はありません。');
+		}
 	}
 	await page.locator('.advanced-options > summary').click();
 	await expect(page.locator('.advanced-options #worker-policy')).toBeVisible();

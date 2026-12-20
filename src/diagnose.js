@@ -478,7 +478,7 @@ export function createDiagnosisRunner(deps) {
 				results.spf.findings.push(
 					mkFinding(
 						'med',
-						tr('SPF なし', 'SPF missing'),
+						tr('SPF レコードなし', 'SPF missing'),
 						detailJaOr(
 							mkDetail(
 								'SPF未設定',
@@ -511,7 +511,7 @@ export function createDiagnosisRunner(deps) {
 				results.spf.findings.push(
 					mkFinding(
 						'high',
-						tr('SPF が複数（無効/不定の可能性）', 'Multiple SPF records (may be invalid/ambiguous)'),
+						tr('同じ DNS 名に SPF レコードが複数', 'Multiple SPF records (may be invalid/ambiguous)'),
 						detailJaOr(
 							mkDetail(
 								'SPFが複数',
@@ -533,7 +533,7 @@ export function createDiagnosisRunner(deps) {
 					results.spf.findings.push(
 						mkFinding(
 							'med',
-							tr('SPF: IP直書きのみ（運用リスク）', 'SPF: IP-only (operational risk)'),
+							tr('SPF の送信元は IP アドレスで指定', 'SPF: IP-only (operational risk)'),
 							detailJaOr(
 								mkDetail(
 									'IP直書きのみ',
@@ -649,13 +649,13 @@ export function createDiagnosisRunner(deps) {
 					);
 				}
 				if (lookup >= 10) {
-					const lookupLabel = tr('推定lookup', 'Estimated lookups');
+					const lookupLabel = tr('DNS 参照を伴う項目の数', 'Estimated lookups');
 					results.spf.findings.push(
 						mkFinding(
 							'med',
 							t('spf.lookup.limit.title'),
 							detailJaOr(
-								mkDetail('lookup上限リスク', 'PermErrorの恐れがある', 'include/redirectを整理'),
+								mkDetail('参照先をたどると、SPF の DNS 参照上限を超える可能性があります。', 'PermErrorの恐れがある', 'include/redirectを整理'),
 								t('spf.lookup.limit.detail')
 							),
 							`${lookupLabel}=${lookup}\n${spf}`
@@ -678,14 +678,14 @@ export function createDiagnosisRunner(deps) {
 				try {
 					const expansion = await buildSpfExpansion(dohQuery, domain, spf, t, { maxDepth: 4, maxNodes: 24 });
 					if (expansion.lines.length) {
-						const lookupLabel = tr('推定lookup', 'Estimated lookups');
+						const lookupLabel = tr('DNS 参照を伴う項目の数', 'Estimated lookups');
 						const evidence = [`${lookupLabel}=${lookup}`, ...expansion.lines].join('\n');
 						results.spf.findings.push(
 							mkFinding(
 								'low',
 								t('spf.tree.title'),
 								detailJaOr(
-									mkDetail('include/redirect展開', 'lookup増加やループを可視化', '結果を参考に整理'),
+									mkDetail('include: や redirect= が参照する SPF を表示します。', 'lookup増加やループを可視化', '結果を参考に整理'),
 									t('spf.tree.detail')
 								),
 								evidence
@@ -711,7 +711,7 @@ export function createDiagnosisRunner(deps) {
 								'low',
 								t('spf.tree.truncated.title'),
 								detailJaOr(
-									mkDetail('展開打ち切り', '深さ/件数の上限に到達', '必要なら参照を整理'),
+									mkDetail('参照の深さまたは件数が、この診断の上限に達しました。', '深さ/件数の上限に到達', '必要なら参照を整理'),
 									t('spf.tree.truncated.detail')
 								),
 								''
@@ -1296,8 +1296,8 @@ export function createDiagnosisRunner(deps) {
 				const dmarcValue = `v=DMARC1; p=none; rua=mailto:postmaster@${domain}`;
 				pushFixup({
 					level: 'high',
-					title: tr('安全な初手: DMARC を公開', 'Safe first step: publish DMARC'),
-					summary: tr('まずは監視用の p=none で導入し、集計レポートを受け取れる状態を作る', 'Start with monitoring-only p=none and make sure aggregate reports can be received.'),
+					title: tr('DMARC を監視モードで追加', 'Safe first step: publish DMARC'),
+					summary: tr('集計レポートを受け取れる宛先に書き換えてから、監視モード（p=none）のレコードを追加してください。', 'Start with monitoring-only p=none and make sure aggregate reports can be received.'),
 					records: [{
 						label: 'DMARC',
 						host: `_dmarc.${domain}`,
@@ -1326,8 +1326,8 @@ export function createDiagnosisRunner(deps) {
 					const stagedValue = dmarcTagsToRecord(stagedTags);
 					pushFixup({
 						level: 'med',
-						title: tr('次の候補: DMARC を quarantine へ段階強化', 'Next candidate: move DMARC toward quarantine'),
-						summary: tr('RUA と実メールヘッダで誤判定が少ないことを確認してから quarantine へ進める', 'Move to quarantine only after RUA reports and real message headers show low false positives.'),
+						title: tr('DMARC を隔離モードに変更する例', 'Next candidate: move DMARC toward quarantine'),
+						summary: tr('集計レポートと受信メールの認証結果を確認し、正規のメールが誤って隔離されるおそれがないか確認してください。', 'Move to quarantine only after RUA reports and real message headers show low false positives.'),
 						records: [{
 							label: 'DMARC',
 							host: `_dmarc.${domain}`,
@@ -1357,7 +1357,7 @@ export function createDiagnosisRunner(deps) {
 					pushFixup({
 						level: 'med',
 						title: tr('DMARC に rua を追加', 'Add rua to DMARC'),
-						summary: tr('既存ポリシーは維持したまま、集計レポートの送信先だけを追加する', 'Keep the current policy and add only an aggregate report destination.'),
+						summary: tr('例にあるメールアドレスを実際の集計レポート受信用アドレスに置き換えてください。', 'Keep the current policy and add only an aggregate report destination.'),
 						records: [{
 							label: 'DMARC',
 							host: `_dmarc.${domain}`,
@@ -1381,10 +1381,10 @@ export function createDiagnosisRunner(deps) {
 				});
 				pushFixup({
 					level: 'med',
-					title: tr('SPF のたたき台を作る', 'Create an SPF starting draft'),
-					summary: tr('利用中の送信元を洗い出して include / ip4 を埋める。最初は ~all にして、確認後に厳格化する', 'List your real senders, fill in include / ip4, and start with ~all before tightening later.'),
+					title: tr('SPF レコードを追加する例', 'Create an SPF starting draft'),
+					summary: tr('MAIL-SERVICE の部分は例です。利用しているサービスの指定値や、送信サーバーの IP アドレスに置き換えてください。', 'List your real senders, fill in include / ip4, and start with ~all before tightening later.'),
 					records: [{
-						label: 'SPF draft',
+						label: 'SPF',
 						host: domain,
 						type: 'TXT',
 						currentValue: tr('未設定', 'Not set'),
@@ -1404,9 +1404,9 @@ export function createDiagnosisRunner(deps) {
 				pushFixup({
 					level: 'high',
 					title: tr('SPF を 1 レコードへ統合', 'Consolidate SPF into one record'),
-					summary: tr('複数の SPF をそのまま残さず、必要な include / ip4 を 1 本へまとめる', 'Do not keep multiple SPF records; combine the needed include / ip4 terms into one record.'),
+					summary: tr('現在使っている送信元を確認し、必要な指定だけを 1 件の SPF レコードに残してください。', 'Do not keep multiple SPF records; combine the needed include / ip4 terms into one record.'),
 					records: [{
-						label: 'SPF draft',
+						label: 'SPF',
 						host: domain,
 						type: 'TXT',
 						currentValue: results.spf.records.join('\n'),
@@ -1426,7 +1426,7 @@ export function createDiagnosisRunner(deps) {
 				pushFixup({
 					level: 'high',
 					title: tr('SPF の +all を外す', 'Remove +all from SPF'),
-					summary: tr('まずは誰でも送れてしまう状態をやめて、監視寄りの ~all へ下げる', 'First remove the allow-anyone behavior and step down to ~all for a safer rollout.'),
+					summary: tr('この例は、SPF に記載されていない送信元を許可する +all を、ソフトフェイルの ~all に置き換えます。', 'First remove the allow-anyone behavior and step down to ~all for a safer rollout.'),
 					records: [{
 						label: 'SPF',
 						host: domain,
@@ -1468,7 +1468,7 @@ export function createDiagnosisRunner(deps) {
 				pushFixup({
 					level: 'low',
 					title: tr('MTA-STS の TXT を追加', 'Add the MTA-STS TXT'),
-					summary: tr('受信側 TLS を強制したい場合の入口。TXT に加えて policy file の公開も必要', 'This is the DNS entry point if you want inbound TLS enforcement. You also need to host the policy file.'),
+					summary: tr('ポリシーファイルを HTTPS で取得できることを確認してから、_mta-sts の TXT レコードを公開してください。', 'This is the DNS entry point if you want inbound TLS enforcement. You also need to host the policy file.'),
 					records: [{
 						label: 'MTA-STS',
 						host: `_mta-sts.${domain}`,
@@ -1478,7 +1478,7 @@ export function createDiagnosisRunner(deps) {
 						copyText: buildTxtFixRecord(`_mta-sts.${domain}`, mtaStsValue)
 					}],
 					verify: `dig +short TXT _mta-sts.${domain}\n\nhttps://mta-sts.${domain}/.well-known/mta-sts.txt`,
-					rollback: tr('TXT を削除し、公開した policy file も取り下げる', 'Remove the TXT record and withdraw the hosted policy file.')
+					rollback: tr('追加前の公開状態に戻すときは、キャッシュ済みのポリシーが残る期間（max_age）を確認してください。', 'Remove the TXT record and withdraw the hosted policy file.')
 				});
 			}
 
@@ -1487,7 +1487,7 @@ export function createDiagnosisRunner(deps) {
 				pushFixup({
 					level: 'low',
 					title: tr('TLS-RPT を追加', 'Add TLS-RPT'),
-					summary: tr('MTA-STS と合わせて使うと、TLS 配送の失敗をレポートで追える', 'When paired with MTA-STS, TLS-RPT helps you track delivery failures related to TLS.'),
+					summary: tr('例のメールアドレスは、TLS レポートを受信できる宛先に置き換えてください。', 'When paired with MTA-STS, TLS-RPT helps you track delivery failures related to TLS.'),
 					records: [{
 						label: 'TLS-RPT',
 						host: `_smtp._tls.${domain}`,

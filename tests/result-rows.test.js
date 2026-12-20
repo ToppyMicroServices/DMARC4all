@@ -45,9 +45,9 @@ test('one list reconciles DMARC, rounded SPF, partial DANE and one charge for re
 		dane: { state: 'partial', hosts: [{ host: 'm1', state: 'validated' }, { host: 'm2', state: 'missing' }] }
 	});
 	assert.deepEqual(rows.map(row => row.points), [15, 5, 3, 3, 3, 2]);
-	assert.deepEqual(rows.filter(row => row.protocol === 'DMARC').map(row => row.reason), ['p=none', 'rua missing', 'sp missing']);
+	assert.deepEqual(rows.filter(row => row.protocol === 'DMARC').map(row => row.reason), ['監視のみ（p=none）', '集計レポートの宛先なし（rua）', 'サブドメインの方針を個別に指定していません（sp）']);
 	assert.match(rows.at(-1).action, /変更不要/);
-	assert.match(rows.find(row => row.protocol === 'SPF').reason, /~all.*IP/);
+	assert.match(rows.find(row => row.protocol === 'SPF').reason, /ソフトフェイル.*~all.*IP/);
 	assert.equal(rows.find(row => row.protocol === 'DANE').detail, 'm2');
 	assert.equal(rows.find(row => row.protocol === 'TXT · BIMI').detail, 'default._bimi.example.org · l');
 });
@@ -67,7 +67,7 @@ test('DKIM guidance names the actual delegation or shows the selector search pat
 	assert.equal(delegated.points, 18);
 	assert.equal(delegated.detail, 'provider.example.org');
 	assert.match(delegated.reason, /s1/);
-	assert.match(delegated.action, /使用中/);
+	assert.match(delegated.action, /使っている場合/);
 	assert.deepEqual(rowsFor({ dkim: { confirmedSelectors: ['active'], observations: [{ selector: 'old', state: 'missing' }] } }), []);
 });
 
@@ -75,7 +75,8 @@ test('report HTTP and confirmed policy modes without promoting unknown checks to
 	for (const state of ['testing', 'none', 'missing', 'invalid', 'unavailable', 'mismatch', 'unknown', 'unchecked', 'enforce']) {
 		const rows = rowsFor({ mta_sts: { state, httpStatus: state === 'unavailable' ? 526 : 200 } });
 		if (state === 'unavailable') {
-			assert.equal(rows[0].reason, 'HTTP 526');
+			assert.match(rows[0].reason, /HTTP 526/);
+			assert.match(rows[0].action, /配信元サーバーの TLS 証明書/);
 			assert.equal(rows[0].detail, 'https://mta-sts.example.org/.well-known/mta-sts.txt');
 		}
 		if (['unknown', 'unchecked', 'enforce'].includes(state)) assert.deepEqual(rows, []);
@@ -87,7 +88,7 @@ test('SPF factors, MX errors and DNS records remain traceable including a floore
 		['v=spf1 +all'], ['v=spf1 ?all'], ['v=spf1 ' + 'include:a.example.org '.repeat(10) + '-all']]) {
 		const [spf] = rowsFor({ spf: { records } });
 		assert.equal(spf.protocol, 'SPF');
-		if (records[0]?.includes('include:')) assert.match(spf.reason, /≥ 10/);
+		if (records[0]?.includes('include:')) assert.match(spf.reason, /DNS 参照を伴う項目が 10 個以上/);
 	}
 	for (const state of ['missing', 'invalid']) assert.equal(rowsFor({ mx: { records: [], state } })[0].protocol, 'MX');
 	const rows = rowsFor({ mx: { records: ['0 .', '10 mx.example.org.'] }, dmarc: {}, spf: {}, dkim: {},

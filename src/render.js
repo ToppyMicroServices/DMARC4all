@@ -15,13 +15,13 @@
  */
 
 import { assessEnforcementReadiness, buildPortableReport } from './portable-report.js?v=23';
-import { isExplicitNoMailProfile } from './diagnostics.js?v=23';
+import { isExplicitNoMailProfile, spfHasAllQualifier } from './diagnostics.js?v=23';
 
-import { scoreLabels } from './score-labels.js?v=23';
+import { scoreLabels } from './score-labels.js?v=24';
 import { scoreSnapshot, readEarlierScore } from './score-history.js?v=23';
 
-import { deductionRows, keyOutcome } from './result-rows.js?v=24';
-import { resultCopy } from './result-copy.js?v=24';
+import { deductionRows, keyOutcome } from './result-rows.js?v=25';
+import { japaneseResult, resultCopy } from './result-copy.js?v=25';
 
 export function createRenderer(deps) {
 	const {
@@ -136,14 +136,16 @@ export function createRenderer(deps) {
 		const timestamp = meta.timestamp || new Date().toISOString();
 		const resolver = meta.resolver || t('report.repro.resolverUnknown');
 		const overall = results.score?.overall ?? '—';
-		const notice = scoreNotice(scoreSnapshot(results));
+		const snapshot = scoreSnapshot(results);
+		const notice = scoreNotice(snapshot);
 
 		const copy = resultCopy(getLang());
 		const rows = deductionRows(results, getLang(), t);
+		const provisional = overall !== '—' && snapshot.unresolved.length > 0;
 		const summary = rows.length
 			? rows.map(row => `- −${row.points} · ${row.protocol} · ${row.reason} — ${row.action}`
 				+ (row.detail ? ' (' + row.detail.replaceAll('<', '&lt;').replaceAll('>', '&gt;') + ')' : ''))
-			: [overall === '—' ? copy.retry : copy.clean];
+			: [noDeductionsCopy(overall, provisional, copy)];
 
 		const noInboundMail = results && results.mailProvider && results.mailProvider.id === 'noInboundMail';
 		const explicitlyNoMailProfile = isExplicitNoMailProfile(results);
@@ -178,7 +180,7 @@ export function createRenderer(deps) {
 			`- ${t('form.domain')}: ${results.domain}`,
 			`- ${t('report.repro.time')}: ${timestamp}`,
 			`- ${t('report.repro.resolver')}: ${resolver}`,
-			`- ${t('report.overallPostureTitle')}: ${overall}`,
+			`- ${t('report.overallPostureTitle')}: ${overall === '—' ? (isJa() ? japaneseResult.unavailable : overall) : overall + '/100'}${provisional ? ' (' + scoreLabels(getLang()).provisional + ')' : ''}`,
 			...(notice ? ['- ' + notice] : []),
 			'',
 			`## ${copy.heading}`,
@@ -192,16 +194,27 @@ export function createRenderer(deps) {
 		].join('\n');
 	}
 
+	function noDeductionsCopy(overall, provisional, copy) {
+		if (overall === '—') return copy.retry;
+		if (provisional && isJa()) return japaneseResult.provisionalClean;
+		return copy.clean;
+	}
+
 	function scoreNotice(snapshot) {
-		const labels = scoreLabels(getLang());
-		if (!snapshot.unresolved.length) return '';
+		if (!snapshot.unresolved.length || snapshot.overall === null) return '';
 		if (isJa()) {
-			const names = snapshot.unresolved.map(name => name.replace(/^TXT · (.+)$/, '$1 の一部の TXT'));
-			return [snapshot.overall !== null && labels.provisional, snapshot.manual && t('transport.manual'),
-				names.join('、') + ' は未確認です'].filter(Boolean).join('　');
+			const names = snapshot.unresolved
+				.filter(name => !(snapshot.manual && name === 'MTA-STS'))
+				.map(name => name.replace(/^TXT · (.+)$/, '$1（一部の TXT レコード）'));
+			return [
+				names.length && '未確認の項目があります（' + names.join('、') + '）。',
+				snapshot.manual && japaneseResult.manualPolicy
+			].filter(Boolean).join(' ');
 		}
-		return [snapshot.overall !== null && labels.provisional, snapshot.manual && t('transport.manual'),
-			labels.unresolved + ' — ' + snapshot.unresolved.join(', ')].filter(Boolean).join(' · ');
+		return [
+			snapshot.manual && t('transport.manual'),
+			scoreLabels(getLang()).unresolved + ' — ' + snapshot.unresolved.join(', ')
+		].filter(Boolean).join(' · ');
 	}
 
 	function wireScoreHistory(snapshot) {
@@ -289,21 +302,24 @@ export function createRenderer(deps) {
 	}
 
 	function mkSection(title, sectionStatus, bodyHtml = '') {
-		const header = `<strong>${esc(title)}</strong><span>${esc(sectionStatus)}</span>`;
+		const header = `<strong>${esc(title)}</strong>${sectionStatus ? `<span>${esc(sectionStatus)}</span>` : ''}`;
 		return bodyHtml ? `<details class="check-row"><summary>${header}</summary>${bodyHtml}</details>`
 			: `<div class="check-row">${header}</div>`;
 	}
 
 	function renderSelectors(dkim, copy) {
+		const japanese = isJa() ? japaneseResult : null;
 		const items = (dkim.observations || []).filter(item => item.target || item.state !== 'missing');
-		return items.map(({ selector, target, state }) => {
-			const summary = `<code>${esc(selector)}</code> <span>${esc(keyOutcome(state, copy, t))}</span>`;
+		const rows = items.map(({ selector, target, state }) => {
+			const summary = `<code>${esc(selector)}</code> <span>${esc(keyOutcome(state, copy, t, japanese, target))}</span>`;
 			if (!target) return `<div class="selector-row">${summary}</div>`;
 			return `<details class="selector-row">
 				<summary>${summary}</summary>
-				<div class="mono">CNAME → ${esc(target)}</div>
+				<div class="mono">${japanese ? 'CNAME の委任先　' : 'CNAME → '}${esc(target)}</div>
 			</details>`;
 		}).join('');
+		const explain = japanese && dkim.confirmedSelectors?.length && items.some(item => item.target && item.state === 'missing');
+		return rows + (explain ? `<p class="selector-note muted">${esc(japanese.delegatedNote)}</p>` : '');
 	}
 
 	function classifyScore(score) {
@@ -399,23 +415,23 @@ export function createRenderer(deps) {
 					<div class="action-record">
 						<div class="action-record-head">
 							<div>
-								<div class="action-record-label">${esc(record.label || tr('推奨レコード', 'Suggested record'))}</div>
+								<div class="action-record-label">${esc(record.label || tr('DNS レコード', 'Suggested record'))}</div>
 								<div class="action-record-host">${esc(record.host || '')}</div>
 							</div>
 							<span class="status">${esc(record.type || 'TXT')}</span>
 						</div>
 						<div class="diff-grid">
 							<div class="diff-block">
-								<div class="action-detail-label">${esc(tr('現在の値', 'Current'))}</div>
+								<div class="action-detail-label">${esc(tr('確認した値', 'Current'))}</div>
 								<div class="mono">${esc(currentValue)}</div>
 							</div>
 							<div class="diff-block">
-								<div class="action-detail-label">${esc(tr('推奨値', 'Suggested'))}</div>
+								<div class="action-detail-label">${esc(tr('変更後の例', 'Suggested'))}</div>
 								<div class="mono">${esc(suggestedValue)}</div>
 							</div>
 						</div>
 						<div class="action-button-row">
-							<button type="button" class="btn-ghost copy-btn" value="${esc(zoneLine)}">${esc(tr('DNS行をコピー', 'Copy DNS line'))}</button>
+							<button type="button" class="btn-ghost copy-btn" value="${esc(zoneLine)}">${esc(tr('レコード全体をコピー', 'Copy DNS line'))}</button>
 							<button type="button" class="btn-ghost copy-btn" value="${esc(suggestedValue)}">${esc(tr('値をコピー', 'Copy value'))}</button>
 						</div>
 					</div>
@@ -425,10 +441,10 @@ export function createRenderer(deps) {
 			const verifyBlock = fixup.verify
 				? `
 					<div class="action-detail">
-						<div class="action-detail-label">${esc(tr('検証', 'Verify'))}</div>
+						<div class="action-detail-label">${esc(tr('変更後の確認方法', 'Verify'))}</div>
 						<div class="mono">${esc(fixup.verify)}</div>
 						<div class="action-button-row">
-							<button type="button" class="btn-ghost copy-btn" value="${esc(fixup.verify)}">${esc(tr('検証コマンドをコピー', 'Copy verify command'))}</button>
+							<button type="button" class="btn-ghost copy-btn" value="${esc(fixup.verify)}">${esc(tr('確認用のテキストをコピー', 'Copy verify command'))}</button>
 						</div>
 					</div>
 				`
@@ -437,7 +453,7 @@ export function createRenderer(deps) {
 			const rollbackBlock = fixup.rollback
 				? `
 					<div class="action-detail">
-						<div class="action-detail-label">${esc(tr('戻し方', 'Rollback'))}</div>
+						<div class="action-detail-label">${esc(tr('元の設定に戻す方法', 'Rollback'))}</div>
 						<div class="muted">${esc(fixup.rollback)}</div>
 					</div>
 				`
@@ -461,7 +477,7 @@ export function createRenderer(deps) {
 
 		return `
 			<section class="action-center">
-				<div class="mini-title m-0">${esc(tr('修正ガイド', 'Action center'))}</div>
+				<div class="mini-title m-0">${esc(tr('DNS レコードの変更例', 'Action center'))}</div>
 				<div class="action-grid mt-12">${cardHtml}</div>
 			</section>
 		`;
@@ -495,13 +511,13 @@ export function createRenderer(deps) {
 			<section class="card p-16 provider-card">
 				<div class="action-card-head">
 					<div>
-						<div class="action-kicker">${esc(tr('推定メール基盤', 'Estimated mail platform'))}</div>
+						<div class="action-kicker">${esc(tr('DNS から推定したメール事業者', 'Estimated mail platform'))}</div>
 						<div class="mini-title m-0">${esc(providerName)} <span class="status">${esc(providerConfidence)}</span></div>
 					</div>
 				</div>
 				<p class="action-summary">${esc(providerReason || '')}</p>
 				<div class="action-detail">
-					<div class="action-detail-label">${esc(tr('まず見る場所', 'Where to start'))}</div>
+					<div class="action-detail-label">${esc(tr('利用している場合の確認先', 'Where to start'))}</div>
 					<ul class="list mt-10">${steps.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
 				</div>
 				${signals}
@@ -512,23 +528,23 @@ export function createRenderer(deps) {
 	function localizeEnforcementReadiness(results) {
 		const assessment = assessEnforcementReadiness(results);
 		const labels = {
-			READY: tr('reject へ進める候補', 'Ready for reject'),
-			CONDITIONALLY_READY: tr('quarantine へ進める候補', 'Ready for quarantine'),
-			NOT_READY: tr('監視・準備段階', 'Monitoring only'),
-			INSUFFICIENT_EVIDENCE: tr('監視・準備段階', 'Monitoring only')
+			READY: tr('拒否（reject）に切り替える前の確認', 'Ready for reject'),
+			CONDITIONALLY_READY: tr('隔離（quarantine）に切り替える前の確認', 'Ready for quarantine'),
+			NOT_READY: tr('送信側の設定を確認してください', 'Monitoring only'),
+			INSUFFICIENT_EVIDENCE: tr('切り替えの判断に必要な情報が不足しています', 'Monitoring only')
 		};
 		const nextActions = {
-			READY: tr('RUA で誤判定が少ないことを確認して reject へ段階移行', 'Use RUA reports to confirm low false positives, then move toward reject'),
-			CONDITIONALLY_READY: tr('RUA と実メールヘッダを確認し、影響範囲を把握してから quarantine へ進む', 'Review RUA reports and real message headers, then move to quarantine with impact understood'),
-			NOT_READY: tr('RUA を見ながら SPF / DKIM / DMARC の土台を整える', 'Use RUA reports while strengthening SPF, DKIM, and DMARC basics'),
-			INSUFFICIENT_EVIDENCE: tr('RUA を見ながら SPF / DKIM / DMARC の土台を整える', 'Use RUA reports while strengthening SPF, DKIM, and DMARC basics')
+			READY: tr('集計レポートで正規のメールが誤って拒否されないか確認してください。', 'Use RUA reports to confirm low false positives, then move toward reject'),
+			CONDITIONALLY_READY: tr('集計レポートと実際に届いたメールで、正規の送信元の認証結果を確認してください。', 'Review RUA reports and real message headers, then move to quarantine with impact understood'),
+			NOT_READY: tr('集計レポートを確認し、認証に失敗している正規の送信元から対処してください。', 'Use RUA reports while strengthening SPF, DKIM, and DMARC basics'),
+			INSUFFICIENT_EVIDENCE: tr('集計レポートを確認し、認証に失敗している正規の送信元から対処してください。', 'Use RUA reports while strengthening SPF, DKIM, and DMARC basics')
 		};
 		const reasonText = {
 			DMARC_RECORD_MISSING: tr('DMARC レコードが未設定', 'DMARC record is missing'),
-			DMARC_POLICY_INVALID: tr('DMARC policy（p=）を none / quarantine / reject のいずれかにしてください', 'DMARC policy (p=) should be none, quarantine, or reject'),
-			AUTHENTICATION_PATH_UNCONFIRMED: tr('DKIM 署名を実メールまたは selector で確認してください', 'DKIM signing should be confirmed by selector or real message headers'),
-			RUA_VOLUME_INSUFFICIENT: tr('RUA を見ながら SPF / DKIM / DMARC の土台を整える', 'Use RUA reports while strengthening SPF, DKIM, and DMARC basics'),
-			RUA_WINDOW_INSUFFICIENT: tr('RUA を見ながら SPF / DKIM / DMARC の土台を整える', 'Use RUA reports while strengthening SPF, DKIM, and DMARC basics')
+			DMARC_POLICY_INVALID: tr('DMARC の p= に none・quarantine・reject のいずれかを指定してください。', 'DMARC policy (p=) should be none, quarantine, or reject'),
+			AUTHENTICATION_PATH_UNCONFIRMED: tr('受信したメールの認証結果で、使用中の DKIM 署名が通っているか確認してください。', 'DKIM signing should be confirmed by selector or real message headers'),
+			RUA_VOLUME_INSUFFICIENT: tr('集計レポートを集めて、普段使っている送信元の認証結果を確認してください。', 'Use RUA reports while strengthening SPF, DKIM, and DMARC basics'),
+			RUA_WINDOW_INSUFFICIENT: tr('日常の送信パターンが分かる期間の集計レポートを確認してください。', 'Use RUA reports while strengthening SPF, DKIM, and DMARC basics')
 		};
 		const actionReasons = assessment.reasons.filter((reason) => reason.category !== 'warning').slice(0, 4);
 		return {
@@ -536,7 +552,10 @@ export function createRenderer(deps) {
 			label: labels[assessment.decision],
 			decision: assessment.decision,
 			next: nextActions[assessment.decision],
-			blockers: actionReasons.map((reason) => `${reason.code}: ${reasonText[reason.code] || reason.detail}`)
+			blockers: [...new Set(actionReasons.map(reason => {
+				const detail = reasonText[reason.code] || reason.detail;
+				return isJa() ? detail : `${reason.code}: ${detail}`;
+			}))]
 		};
 	}
 
@@ -550,33 +569,30 @@ export function createRenderer(deps) {
 			<section class="card p-16 readiness-card ${esc(readiness.level)}">
 				<div class="action-card-head">
 					<div>
-						<div class="action-kicker">${esc(tr('適用準備度', 'Enforcement readiness'))}</div>
+						<div class="action-kicker">${esc(tr('DMARC の方針を強める前に', 'Enforcement readiness'))}</div>
 						<div class="mini-title m-0">${esc(readiness.label)}</div>
 					</div>
-					<span class="status">${esc(readiness.decision)}</span>
+					${isJa() ? '' : `<span class="status">${esc(readiness.decision)}</span>`}
 				</div>
 				<p class="action-summary">${esc(readiness.next)}</p>
 				${blockerHtml}
-				<div class="tiny muted mt-10">${esc(tr('判定は公開 DNS のみを根拠にした目安です。最終判断では実メールヘッダと RUA 集計を確認してください。', 'This is an indicative public-DNS-only assessment. Confirm with real message headers and RUA aggregate reports before final enforcement.'))}</div>
+				<div class="tiny muted mt-10">${esc(tr('公開設定からの判断です。方針を変更する前に、実際のメールの認証結果も確認してください。', 'This is an indicative public-DNS-only assessment. Confirm with real message headers and RUA aggregate reports before final enforcement.'))}</div>
 			</section>
 		`;
 	}
 
 	function renderGuides(results, dmarc, spf) {
 		if (isExplicitNoMailProfile(results)) return '';
-		const dmarcRecord = results && results.dmarc ? results.dmarc.record : '';
-		const dmarcP = dmarcRecord ? ((/;\s*p=([^;]+)/i.exec(`; ${dmarcRecord}`) || [])[1] || '').toLowerCase() : '';
-		const dmarcStage = !dmarcRecord ? 0 : dmarcP === 'none' ? 1 : dmarcP === 'quarantine' ? 2 : 3;
-		const spfRecords = results && results.spf ? results.spf.records : [];
-		const spfState = !spfRecords || !spfRecords.length
-			? 0
-			: spfRecords.length > 1
-				? 1
-				: /\+all\b/i.test(spfRecords[0])
-					? 2
-					: /~all\b/i.test(spfRecords[0])
-						? 3
-						: 4;
+		const dmarcModes = ['', 'none', 'quarantine', 'reject'];
+		const dmarcStage = dmarcModes.indexOf(results.effectivePolicy || (results.dmarc?.record ? null : ''));
+		const spfRecords = results.spf?.records || [];
+		let spfState = 0;
+		if (spfRecords.length > 1) spfState = 1;
+		if (spfRecords.length === 1) {
+			const record = spfRecords[0];
+			spfState = ['+', '~', '-'].findIndex(sign => spfHasAllQualifier(record, sign));
+			spfState = spfState < 0 ? -1 : spfState + 2;
+		}
 		const dmarcSteps = [
 			tr('未設定', 'Missing'),
 			'p=none',
@@ -584,11 +600,11 @@ export function createRenderer(deps) {
 			'p=reject'
 		];
 		const spfSteps = [
-			tr('送信元棚卸し', 'Inventory senders'),
-			tr('1レコードへ整理', 'Single SPF record'),
-			tr('危険な +all を除去', 'Remove risky +all'),
-			tr('~all で監視', 'Monitor with ~all'),
-			tr('-all で厳格化', 'Tighten to -all')
+			tr('送信元を確認', 'Inventory senders'),
+			tr('1 件にまとめる', 'Single SPF record'),
+			tr('+all を除く', 'Remove risky +all'),
+			tr('~all で認証結果を確認', 'Monitor with ~all'),
+			tr('-all に切り替える', 'Tighten to -all')
 		];
 		const renderFlow = (steps, activeIndex) => `
 			<div class="flow-steps">
@@ -598,13 +614,13 @@ export function createRenderer(deps) {
 		return `
 			<section class="guide-grid">
 				${dmarc ? `<section class="card p-16 guide-card">
-					<div class="mini-title m-0">${esc(tr('DMARC 段階導入', 'DMARC rollout map'))}</div>
-					<div class="score-sub">${esc(tr('現在地を見ながら、none → quarantine → reject の順で強化します。', 'Strengthen step by step from none to quarantine to reject, based on the current stage.'))}</div>
+					<div class="mini-title m-0">${esc(tr('DMARC の設定を見直す順序', 'DMARC rollout map'))}</div>
+					<div class="score-sub">${esc(tr('正規のメールの認証を確認しながら、監視・隔離・拒否の順に方針を強めます。', 'Strengthen step by step from none to quarantine to reject, based on the current stage.'))}</div>
 					<div class="mt-12">${renderFlow(dmarcSteps, dmarcStage)}</div>
 				</section>` : ''}
 				${spf ? `<section class="card p-16 guide-card">
-					<div class="mini-title m-0">${esc(tr('SPF 修正の流れ', 'SPF fix path'))}</div>
-					<div class="score-sub">${esc(tr('まず送信元を整理し、その後にポリシーを厳格化するのが安全です。', 'A safe rollout is to inventory senders first, then tighten the policy.'))}</div>
+					<div class="mini-title m-0">${esc(tr('SPF の設定を見直す順序', 'SPF fix path'))}</div>
+					<div class="score-sub">${esc(tr('利用中のサービスやサーバーをすべて確認してから、記載外の送信元の扱いを変更してください。', 'A safe rollout is to inventory senders first, then tighten the policy.'))}</div>
 					<div class="mt-12">${renderFlow(spfSteps, spfState)}</div>
 				</section>` : ''}
 			</section>
@@ -633,6 +649,7 @@ export function createRenderer(deps) {
 			: '';
 
 		const copy = resultCopy(getLang());
+		const japanese = isJa() ? japaneseResult : null;
 		const rows = deductionRows(results, getLang(), t);
 		const findings = part => part?.findings?.join('') || '';
 		const values = part => part?.records?.length
@@ -640,16 +657,18 @@ export function createRenderer(deps) {
 		const unknown = t('transport.unknown');
 		const { dkim, mx, caa, dnsHosting, dnssec, mta_sts: sts } = results;
 		const keys = dkim.confirmedSelectors || [];
-		const keyStatus = explicitlyNoMailProfile ? t('mx.notApplicable') : keys.length ? copy.keyFound + ' · ' + keys.join(', ')
+		const keyStatus = explicitlyNoMailProfile ? t('mx.notApplicable')
+			: keys.length ? (japanese ? `公開鍵を確認した候補は ${keys.length} 件` : copy.keyFound + ' · ' + keys.join(', '))
 			: dkim.unavailable ? unknown : copy.sample;
-		const mxStatus = !mx.state ? unknown : mx.isNullMx ? 'Null MX'
+		const count = (n, prefix = '') => japanese ? `${prefix}${n} 件` : prefix + String(n);
+		const mxStatus = !mx.state ? unknown : mx.isNullMx ? (japanese ? '受信しない設定（Null MX）' : 'Null MX')
 			: mx.nullMxConflict ? t('mx.nullConflict.title')
-			: mx.state === 'present' ? String(mx.records.length) : t('transport.' + mx.state);
-		const caaStatus = caa.unavailable ? unknown : caa.records.length ? String(caa.records.length) : statusText('optionalNone');
+			: mx.state === 'present' ? count(mx.records.length) : t('transport.' + mx.state);
+		const caaStatus = caa.unavailable ? unknown : caa.records.length ? count(caa.records.length) : (japanese ? 'レコードなし（任意）' : statusText('optionalNone'));
 		const dmarcStatus = results.dmarc?.unavailable || results.source?.classification === 'unavailable'
-			? unknown : results.effectivePolicy || (results.dmarc?.record ? t('transport.invalid') : statusText('missing'));
-		const spfStatus = results.spf?.unavailable ? unknown : results.spf.records.length ? 'TXT × ' + results.spf.records.length : statusText('missing');
-		const dsStatus = dnssec.unavailable ? unknown : 'DS × ' + dnssec.ds.length;
+			? unknown : (results.effectivePolicy && (japanese ? `適用される方針は ${results.effectivePolicy}` : results.effectivePolicy)) || (results.dmarc?.record ? t('transport.invalid') : statusText('missing'));
+		const spfStatus = results.spf?.unavailable ? unknown : results.spf.records.length ? count(results.spf.records.length, japanese ? 'TXT レコード ' : 'TXT × ') : statusText('missing');
+		const dsStatus = dnssec.unavailable ? unknown : count(dnssec.ds.length, japanese ? 'DS レコード ' : 'DS × ');
 		const scope = results.meta?.externalProbes;
 		const checks = results.score?.checks || [];
 		const dnsHtml = checks.map(check => {
@@ -671,7 +690,8 @@ export function createRenderer(deps) {
 		const snapshot = scoreSnapshot(results);
 		const labels = scoreLabels(getLang());
 		const notice = scoreNotice(snapshot);
-		const scoreCls = overall === '—' || (notice && overall >= 85) ? 'warn' : classifyScore(overall);
+		const provisional = overall !== '—' && snapshot.unresolved.length > 0;
+		const scoreCls = overall === '—' || provisional ? 'warn' : classifyScore(overall);
 		const summary = rows.length ? `
 			<h3 class="deduction-title">${esc(copy.heading)}</h3>
 			<ul class="score-breakdown">
@@ -680,7 +700,7 @@ export function createRenderer(deps) {
 					<div class="deduction-reason"><strong>${esc(row.protocol)}</strong> ${esc(row.reason)}</div>
 					<div class="deduction-action">${esc(row.action)}${row.detail ? `<code>${esc(row.detail)}</code>` : ''}</div>
 				</li>`).join('')}
-			</ul>` : `<p class="score-empty">${esc(overall === '—' ? copy.retry : copy.clean)}</p>`;
+			</ul>` : `<p class="score-empty">${esc(noDeductionsCopy(overall, provisional, copy))}</p>`;
 
 		const meta = results.meta || {};
 		const metaTimestamp = meta.timestamp || '';
@@ -698,8 +718,14 @@ export function createRenderer(deps) {
 			<section class="result-summary">
 				<div class="score-banner">
 					<h2>${esc(results.domain)}</h2>
-					<div class="score-total"><strong class="score-number ${esc(scoreCls)}">${esc(overall)}</strong>${overall === '—' ? '' : ' / 100'}</div>
+					<div class="score-total">
+						<span class="score-label">${esc(t('report.overallPostureTitle'))}</span>
+						<strong class="score-number ${esc(scoreCls)}">${esc(overall)}</strong>${overall === '—' ? '' : ' / 100'}
+						${provisional ? `<span class="score-status">${esc(labels.provisional)}</span>` : ''}
+						${overall === '—' && japanese ? `<span class="score-status">${esc(japanese.unavailable)}</span>` : ''}
+					</div>
 				</div>
+				${overall !== '—' && japanese ? `<p class="score-scope">${esc(japanese.scope)}</p>` : ''}
 				${notice ? `<p class="score-notice">${esc(notice)}</p>` : ''}
 				${summary}
 			</section>
@@ -717,16 +743,16 @@ export function createRenderer(deps) {
 					${mkSection('BIMI', explicitlyNoMailProfile ? t('mx.notApplicable') : results.bimi.unavailable ? unknown : results.bimi.record ? statusText('configured') : statusText('optionalMissing'), findings(results.bimi))}
 					${scope ? mkSection(t('section.registrar'), results.registrar.registrar || unknown, findings(results.registrar)) : ''}
 					${scope ? mkSection(t('section.httpsReference'), statusText('lightcheck'), findings(results.web)) : ''}
-					${results.subdomains.enabled ? mkSection(t('section.subdomainOptional'), String(results.subdomains.found?.length || 0), findings(results.subdomains)) : ''}
+					${results.subdomains.enabled ? mkSection(t('section.subdomainOptional'), count(results.subdomains.found?.length || 0), findings(results.subdomains)) : ''}
 				</div>
 				${dnsHtml ? '<ul class="dns-scores">' + dnsHtml + '</ul>' : ''}
-				${mx.isNullMx ? '' : mkSection('MTA-STS / DANE / TLS-RPT', t('label.evidence'), findings(sts))}
+				${mx.isNullMx ? '' : mkSection(japanese ? '受信時の暗号化と TLS レポート' : 'MTA-STS / DANE / TLS-RPT', japanese ? '' : t('label.evidence'), findings(sts))}
 				<details class="repro-details">
 					<summary>${esc(t('report.repro.records'))}</summary>
 					<div class="muted">${esc(metaTimestamp)} · ${esc(metaResolver)}</div>
 					${recordHtml}
 				</details>
-				<p class="footnote">${esc(t('report.publicDnsOnlyFootnote'))}</p>
+				${japanese ? '' : `<p class="footnote">${esc(t('report.publicDnsOnlyFootnote'))}</p>`}
 			</details>
 			${setup ? `<details class="result-panel setup-details">
 				<summary>${esc(copy.guide)}</summary>
