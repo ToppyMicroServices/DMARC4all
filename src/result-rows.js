@@ -1,5 +1,5 @@
 // Read the scoring ledger once. The UI never recalculates weights or parses rendered findings.
-import { resultCopy } from './result-copy.js?v=23';
+import { resultCopy } from './result-copy.js?v=24';
 
 function spfRow(factors, copy, state) {
 	const reasons = [];
@@ -22,6 +22,16 @@ function spfRow(factors, copy, state) {
 		}
 	}
 	return [reasons.join(' · '), [...actions].join(' ')];
+}
+
+export function keyOutcome(state, copy, t) {
+	switch (state) {
+		case 'present': return copy.keyFound;
+		case 'missing': return copy.keyAbsent;
+		case 'unknown': return copy.lookupFailed;
+		case 'revoked': return copy.revoked;
+		default: return copy.key + ' · ' + t('transport.' + state);
+	}
 }
 
 export function deductionRows(results, lang, t) {
@@ -49,7 +59,7 @@ export function deductionRows(results, lang, t) {
 		'DMARC: rua missing': ['DMARC', 'rua ' + state('missing'), copy.rua],
 		'DMARC: sp missing': ['DMARC', 'sp ' + state('missing'), copy.sp],
 		'DKIM: missing': keyIssue
-			? ['DKIM', keyIssue.selector + ' · ' + copy.key + ' ' + (keyIssue.state === 'revoked' ? copy.revoked : state(keyIssue.state)),
+			? ['DKIM', keyIssue.selector + ' · ' + keyOutcome(keyIssue.state, copy, t),
 				copy.activeKey, keyName]
 			: ['DKIM', copy.sample, copy.dkim, '<s>._domainkey.<d>'],
 		'Inbound mail: Null MX conflict': ['MX', 'Null MX · ' + state('conflict'), copy.nullMx]

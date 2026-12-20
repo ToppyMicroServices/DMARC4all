@@ -1,6 +1,9 @@
 // Each locale implements the same set of result labels and actions.
 const copy = {
 	ja: {
+		keyFound: "公開鍵を取得",
+		keyAbsent: "DNS 応答に公開鍵なし",
+		lookupFailed: "DNS 照会が未完了",
 		activeKey: "このセレクターを使用中なら、送信サービス指定の公開鍵と次の TXT の p= を照合し、不足や誤りを修正します。",
 		key: "公開鍵",
 		revoked: "失効済み（p= が空）",
@@ -42,6 +45,9 @@ const copy = {
 		field: "該当する TXT の項目名と値を修正します。"
 	},
 	en: {
+		keyFound: "Public key returned",
+		keyAbsent: "No public key in the DNS response",
+		lookupFailed: "DNS lookup incomplete",
 		activeKey: "If this selector is active, match the TXT p= value below to your sender’s public key.",
 		key: "Public key",
 		revoked: "Revoked (empty p=)",
@@ -83,6 +89,9 @@ const copy = {
 		field: "Correct the indicated field and value in the TXT record."
 	},
 	es: {
+		keyFound: "Clave pública obtenida",
+		keyAbsent: "La respuesta DNS no incluye una clave pública",
+		lookupFailed: "Consulta DNS incompleta",
 		activeKey: "Si usas este selector, ajusta p= en el TXT indicado a la clave pública del remitente.",
 		key: "Clave pública",
 		revoked: "Revocada (p= vacío)",
@@ -124,6 +133,9 @@ const copy = {
 		field: "Corrige el campo indicado y su valor en el TXT."
 	},
 	de: {
+		keyFound: "Öffentlicher Schlüssel abgerufen",
+		keyAbsent: "Kein öffentlicher Schlüssel in der DNS-Antwort",
+		lookupFailed: "DNS-Abfrage unvollständig",
 		activeKey: "Wenn dieser Selektor aktiv ist, gleiche p= im folgenden TXT-Eintrag mit dem öffentlichen Schlüssel des Absenders ab.",
 		key: "Öffentlicher Schlüssel",
 		revoked: "Widerrufen (p= ist leer)",
@@ -165,6 +177,9 @@ const copy = {
 		field: "Korrigiere das angegebene Feld und seinen Wert im TXT-Eintrag."
 	},
 	ko: {
+		keyFound: "공개 키 확인",
+		keyAbsent: "DNS 응답에 공개 키 없음",
+		lookupFailed: "DNS 조회 미완료",
 		activeKey: "이 선택자를 사용 중이면 아래 TXT의 p= 값을 발신 서비스의 공개 키와 맞추세요.",
 		key: "공개 키",
 		revoked: "폐기됨(p= 값 없음)",
@@ -206,6 +221,9 @@ const copy = {
 		field: "TXT 레코드의 해당 항목과 값을 수정하세요."
 	},
 	zh: {
+		keyFound: "已获取公钥",
+		keyAbsent: "DNS 响应中未发现公钥",
+		lookupFailed: "DNS 查询未完成",
 		activeKey: "如果正在使用此选择器，请将下面 TXT 记录中的 p= 值与发件服务的公钥核对并修正。",
 		key: "公钥",
 		revoked: "已撤销（p= 为空）",
@@ -247,6 +265,9 @@ const copy = {
 		field: "修正 TXT 记录中标出的字段和值。"
 	},
 	vi: {
+		keyFound: "Đã nhận khóa công khai",
+		keyAbsent: "Phản hồi DNS không có khóa công khai",
+		lookupFailed: "Truy vấn DNS chưa hoàn tất",
 		activeKey: "Nếu đang dùng bộ chọn này, hãy đối chiếu p= trong TXT bên dưới với khóa công khai của dịch vụ gửi.",
 		key: "Khóa công khai",
 		revoked: "Đã thu hồi (p= trống)",
@@ -288,6 +309,9 @@ const copy = {
 		field: "Sửa trường được chỉ ra và giá trị của trường đó trong TXT."
 	},
 	id: {
+		keyFound: "Kunci publik ditemukan",
+		keyAbsent: "Tidak ada kunci publik dalam respons DNS",
+		lookupFailed: "Kueri DNS belum selesai",
 		activeKey: "Jika selektor ini aktif, cocokkan p= di TXT berikut dengan kunci publik pengirim.",
 		key: "Kunci publik",
 		revoked: "Dicabut (p= kosong)",
@@ -329,6 +353,9 @@ const copy = {
 		field: "Perbaiki nama dan nilai kolom yang ditandai di TXT."
 	},
 	et: {
+		keyFound: "Avalik võti saadud",
+		keyAbsent: "DNS-i vastuses ei olnud avalikku võtit",
+		lookupFailed: "DNS-päring jäi pooleli",
 		activeKey: "Kui selektor on kasutusel, võrdle TXT-kirje p= väärtust saatja avaliku võtmega.",
 		key: "Avalik võti",
 		revoked: "Tühistatud (p= on tühi)",
@@ -370,6 +397,9 @@ const copy = {
 		field: "Paranda märgitud välja nimi ja väärtus TXT-kirjes."
 	},
 	ru: {
+		keyFound: "Открытый ключ получен",
+		keyAbsent: "В ответе DNS нет открытого ключа",
+		lookupFailed: "Запрос DNS не завершён",
 		activeKey: "Если селектор используется, сверьте p= в указанной записи TXT с открытым ключом отправителя.",
 		key: "Открытый ключ",
 		revoked: "Отозван (пустое значение p=)",
@@ -411,6 +441,9 @@ const copy = {
 		field: "Исправьте указанное поле и его значение в записи TXT."
 	},
 	th: {
+		keyFound: "ได้รับกุญแจสาธารณะ",
+		keyAbsent: "ไม่พบกุญแจสาธารณะในคำตอบ DNS",
+		lookupFailed: "การค้นหา DNS ไม่สมบูรณ์",
 		activeKey: "หากใช้ตัวเลือกนี้ ให้ตรวจสอบว่า p= ใน TXT ด้านล่างตรงกับกุญแจสาธารณะของผู้ส่ง",
 		key: "กุญแจสาธารณะ",
 		revoked: "เพิกถอนแล้ว (p= ว่าง)",
@@ -452,6 +485,9 @@ const copy = {
 		field: "แก้ไขฟิลด์และค่าที่ระบุใน TXT"
 	},
 	bn: {
+		keyFound: "পাবলিক কী পাওয়া গেছে",
+		keyAbsent: "DNS উত্তরে পাবলিক কী নেই",
+		lookupFailed: "DNS অনুসন্ধান অসম্পূর্ণ",
 		activeKey: "এই সিলেক্টর ব্যবহার করলে নিচের TXT-এর p= মান প্রেরকের পাবলিক কী দিয়ে মিলিয়ে নিন।",
 		key: "পাবলিক কী",
 		revoked: "বাতিল (p= ফাঁকা)",
@@ -493,6 +529,9 @@ const copy = {
 		field: "TXT-এর চিহ্নিত ফিল্ড ও তার মান সংশোধন করুন।"
 	},
 	km: {
+		keyFound: "បានទទួលកូនសោសាធារណៈ",
+		keyAbsent: "គ្មានកូនសោសាធារណៈក្នុងចម្លើយ DNS",
+		lookupFailed: "ការស្វែងរក DNS មិនទាន់បញ្ចប់",
 		activeKey: "បើប្រើ selector នេះ សូមផ្ទៀងផ្ទាត់ p= ក្នុង TXT ខាងក្រោមជាមួយកូនសោសាធារណៈរបស់អ្នកផ្ញើ។",
 		key: "កូនសោសាធារណៈ",
 		revoked: "បានដកហូត (p= ទទេ)",
@@ -534,6 +573,9 @@ const copy = {
 		field: "កែវាល និងតម្លៃដែលបានបញ្ជាក់ក្នុង TXT។"
 	},
 	my: {
+		keyFound: "အများသုံးသော့ ရရှိသည်",
+		keyAbsent: "DNS အဖြေတွင် အများသုံးသော့ မပါပါ",
+		lookupFailed: "DNS စစ်ဆေးမှု မပြည့်စုံပါ",
 		activeKey: "ဤ selector ကို သုံးနေလျှင် အောက်ပါ TXT မှ p= ကို ပေးပို့သူ၏ အများသုံးသော့နှင့် တိုက်စစ်ပါ။",
 		key: "အများသုံးသော့",
 		revoked: "ရုပ်သိမ်းထားသည် (p= အလွတ်)",
