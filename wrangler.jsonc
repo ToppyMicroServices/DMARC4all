@@ -4,14 +4,34 @@
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
+    "binding": "ASSETS",
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none",
     "run_worker_first": [
-      "/api/mta-sts"
+      "/api/mta-sts",
+      "/",
+      "/index",
+      "/index.html",
+      "/tlsrpt_analyzer",
+      "/tlsrpt_analyzer.html",
+      "/rua_analyzer",
+      "/rua_analyzer.html",
+      "/header_analyzer",
+      "/header_analyzer.html",
+      "/authentication_graph",
+      "/authentication_graph.html",
+      "/ai_usage",
+      "/ai_usage.html",
+      "/standards_privacy",
+      "/standards_privacy.html",
+      "/dns_provider_guides",
+      "/dns_provider_guides.html",
+      "/rua_service",
+      "/rua_service.html"
     ]
   },
-  "main": "worker/mta-sts.js",
+  "main": "worker/public-site.js",
   "compatibility_flags": [
     "global_fetch_strictly_public"
   ],

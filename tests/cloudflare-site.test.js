@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
-import { PUBLIC_PAGES } from '../src/language.js';
+import { PUBLIC_PAGES, pagePath } from '../src/language.js';
+import worker from '../worker/public-site.js';
 import { copyPublicFiles } from '../scripts/build-site.mjs';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,8 +13,12 @@ test('Cloudflare package contains the PWA shell and excludes development files',
 	const config = JSON.parse(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'));
 	assert.equal(config.name, 'toppymicros-dmarc4all');
 	assert.equal(config.assets.directory, './dist');
-	assert.equal(config.main, 'worker/mta-sts.js');
-	assert.deepEqual(config.assets.run_worker_first, ['/api/mta-sts']);
+	assert.equal(config.main, 'worker/public-site.js');
+	assert.equal(config.assets.binding, 'ASSETS');
+	assert.deepEqual(new Set(config.assets.run_worker_first), new Set([
+		'/api/mta-sts', '/index',
+		...PUBLIC_PAGES.flatMap(page => [pagePath(page), '/' + page + '.html']),
+	]));
 	assert.ok(config.compatibility_flags.includes('global_fetch_strictly_public'));
 	const output = mkdtempSync(join(tmpdir(), 'dmarc4all-site-'));
 	t.after(() => rmSync(output, { recursive: true, force: true }));
@@ -37,4 +42,33 @@ test('Cloudflare package contains the PWA shell and excludes development files',
 		'CNAME', 'wrangler.jsonc', 'package.json', 'package-lock.json', 'playwright.config.js']) {
 		assert.equal(existsSync(join(output, file)), false, file);
 	}
+});
+
+test('legacy language URLs redirect to the matching public edition', async () => {
+	const origin = 'https://dmarc4all.toppymicros.com';
+	const assets = [];
+	const env = { ASSETS: { fetch: request => {
+		assets.push(request);
+		return new Response('asset');
+	} } };
+	const cases = [
+		['/?lang=ja', '/ja/'],
+		['/index.html?lang=EN-us', '/en/'],
+		['/tlsrpt_analyzer.html?lang=bn&from=report', '/bn/tlsrpt_analyzer?from=report'],
+		['/rua_service?lang=de', '/de/rua_service'],
+	];
+	for (const [source, target] of cases) {
+		const response = await worker.fetch(new Request(origin + source, { method: 'HEAD' }), env);
+		assert.equal(response.status, 301);
+		assert.equal(response.headers.get('location'), origin + target);
+	}
+	for (const path of ['/', '/?lang=auto', '/?lang=invalid', '/ja/', '/missing?lang=de']) {
+		const request = new Request(origin + path);
+		const response = await worker.fetch(request, env);
+		assert.equal(await response.text(), 'asset', path);
+		assert.equal(assets.at(-1), request);
+	}
+	const api = await worker.fetch(new Request(origin + '/api/mta-sts?lang=ja'), env);
+	assert.equal(api.status, 404);
+	assert.equal(assets.length, 5);
 });

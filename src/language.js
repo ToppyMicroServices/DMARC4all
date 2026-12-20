@@ -18,11 +18,13 @@ export const languages = {
 };
 export const SUPPORTED_LANGS = Object.keys(languages);
 
+export function languageCode(value, supported = SUPPORTED_LANGS) {
+	const code = String(value || '').trim().toLowerCase().split(/[-_]/)[0];
+	return supported.includes(code) ? code : '';
+}
+
 export function resolveLanguage({ query, saved, browser = globalThis.navigator, supported = SUPPORTED_LANGS } = {}) {
-	const match = value => {
-		const code = String(value || '').trim().toLowerCase().split(/[-_]/)[0];
-		return supported.includes(code) ? code : '';
-	};
+	const match = value => languageCode(value, supported);
 	const choice = query === 'auto' ? 'auto' : match(query) || match(saved) || 'auto';
 	const preferred = [...(browser?.languages || []), browser?.language].map(match).find(Boolean);
 	return { choice, lang: choice === 'auto' ? preferred || (supported.includes('en') ? 'en' : supported[0]) : choice };
@@ -36,6 +38,11 @@ export const PUBLIC_PAGES = [
 export function pagePath(page, code) {
 	const prefix = SUPPORTED_LANGS.includes(code) ? '/' + code : '';
 	return prefix + '/' + (page === 'index' ? '' : page);
+}
+
+// Unprefixed pages are the automatic UI. Search uses the explicit English edition.
+export function canonicalPagePath(page, code) {
+	return pagePath(page, SUPPORTED_LANGS.includes(code) ? code : 'en');
 }
 
 // Keep language-specific links crawlable. Assets and downloads live at the root.
@@ -57,9 +64,11 @@ function publishedPage() {
 
 function updatePublishedPage(choice, lang) {
 	const page = publishedPage();
-	const data = JSON.parse(document.getElementById('page-languages').textContent)[lang];
+	const metadata = JSON.parse(document.getElementById('page-languages').textContent);
+	const data = metadata[lang];
 	const canonical = document.querySelector('link[rel="canonical"]');
-	const url = new URL(pagePath(page, choice), canonical.href).href;
+	const fixedEdition = location.pathname.split('/')[1];
+	const url = new URL(canonicalPagePath(page, fixedEdition), canonical.href).href;
 	canonical.href = url;
 	document.querySelector('link[rel="help"]').href = new URL(pagePath('llms.txt', choice), url).href;
 	document.title = data.title;
@@ -67,7 +76,10 @@ function updatePublishedPage(choice, lang) {
 	for (const meta of document.querySelectorAll('meta[property="og:title"], meta[name="twitter:title"]')) meta.content = data.title;
 	document.querySelector('meta[property="og:url"]').content = url;
 	const schema = document.getElementById('page-schema');
-	schema.textContent = JSON.stringify({ ...JSON.parse(schema.textContent), name: data.title, description: data.description, url, inLanguage: lang });
+	// Structured data describes the canonical edition even when Auto localizes the UI.
+	const edition = SUPPORTED_LANGS.includes(fixedEdition) ? fixedEdition : 'en';
+	const { title, description } = metadata[edition];
+	schema.textContent = JSON.stringify({ ...JSON.parse(schema.textContent), name: title, description, url, inLanguage: edition });
 	for (const item of document.querySelectorAll('[data-explainer]')) item.textContent = data[item.dataset.explainer];
 }
 
@@ -75,7 +87,7 @@ export function currentLanguage(supported) {
 	let saved = '';
 	try { saved = localStorage.getItem(LANG_STORAGE_KEY); } catch { /* Optional preference. */ }
 	const segment = publishedPage() && location.pathname?.split('/')[1];
-	const query = new URLSearchParams(location.search).get('lang') || (SUPPORTED_LANGS.includes(segment) ? segment : '');
+	const query = SUPPORTED_LANGS.includes(segment) ? segment : new URLSearchParams(location.search).get('lang');
 	return resolveLanguage({ query, saved, supported });
 }
 
@@ -83,6 +95,7 @@ export function syncLanguageLinks() {
 	const { choice, lang } = currentLanguage();
 	if (publishedPage()) updatePublishedPage(choice, lang);
 	for (const anchor of document.querySelectorAll('a[href]')) {
+		if (anchor.hasAttribute('hreflang')) continue;
 		const raw = anchor.getAttribute('href');
 		if (publishedPage()) {
 			let path = localHref(raw, choice);
