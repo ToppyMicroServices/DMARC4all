@@ -60,10 +60,13 @@ test('only losses lead, and each selector has its own DNS evidence', async ({ pa
 	await page.locator('.check-row > summary').filter({ hasText: 'DKIM' }).click();
 	const keys = page.locator('.selector-row');
 	await expect(keys).toHaveCount(4);
-	await expect(keys.filter({ hasText: 'selector1' })).toContainText(/active.example.net.*公開鍵.*設定あり/s);
-	await expect(keys.filter({ hasText: 'selector2' })).toContainText(/unused.example.net.*公開鍵.*未設定/s);
-	await expect(keys.filter({ hasText: 'retired.example.net' })).toContainText('失効済み');
-	await expect(keys.filter({ hasText: 'failed.example.net' })).toContainText('未確認');
+	await expect(keys.locator('summary')).toHaveText([
+		'selector1 公開鍵を取得', 'selector2 DNS 応答に公開鍵なし', 's1 失効済み（p= が空）', 's2 DNS 照会が未完了'
+	]);
+	await expect(keys.locator('.mono').first()).toBeHidden();
+	await keys.locator('summary').filter({ hasText: 'selector2' }).click();
+	await expect(keys.locator('.mono:visible')).toHaveText('CNAME → unused.example.net');
+	await expect(keys.filter({ hasText: '未設定' })).toHaveCount(0);
 	await expect(page.locator('#report')).not.toContainText(/なぜ必要か|対策のヒント|未確認セレクタあり|送信基盤やヘッダで確認/);
 	for (const field of ['MX', 'CAA']) {
 		const entry = page.locator('.check-row').filter({ has: page.getByText(field, { exact: true }) });

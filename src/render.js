@@ -20,8 +20,8 @@ import { isExplicitNoMailProfile } from './diagnostics.js?v=23';
 import { scoreLabels } from './score-labels.js?v=23';
 import { scoreSnapshot, readEarlierScore } from './score-history.js?v=23';
 
-import { deductionRows } from './result-rows.js?v=23';
-import { resultCopy } from './result-copy.js?v=23';
+import { deductionRows, keyOutcome } from './result-rows.js?v=24';
+import { resultCopy } from './result-copy.js?v=24';
 
 export function createRenderer(deps) {
 	const {
@@ -297,10 +297,12 @@ export function createRenderer(deps) {
 	function renderSelectors(dkim, copy) {
 		const items = (dkim.observations || []).filter(item => item.target || item.state !== 'missing');
 		return items.map(({ selector, target, state }) => {
-			const label = state === 'revoked' ? copy.revoked : t('transport.' + state);
-			return `<div class="selector-row"><code>${esc(selector)}</code>
-				${target ? `<span>CNAME → ${esc(target)}</span>` : ''}
-				<span>${esc(copy.key)} · ${esc(label)}</span></div>`;
+			const summary = `<code>${esc(selector)}</code> <span>${esc(keyOutcome(state, copy, t))}</span>`;
+			if (!target) return `<div class="selector-row">${summary}</div>`;
+			return `<details class="selector-row">
+				<summary>${summary}</summary>
+				<div class="mono">CNAME → ${esc(target)}</div>
+			</details>`;
 		}).join('');
 	}
 
@@ -638,7 +640,7 @@ export function createRenderer(deps) {
 		const unknown = t('transport.unknown');
 		const { dkim, mx, caa, dnsHosting, dnssec, mta_sts: sts } = results;
 		const keys = dkim.confirmedSelectors || [];
-		const keyStatus = explicitlyNoMailProfile ? t('mx.notApplicable') : keys.length ? keys.join(', ')
+		const keyStatus = explicitlyNoMailProfile ? t('mx.notApplicable') : keys.length ? copy.keyFound + ' · ' + keys.join(', ')
 			: dkim.unavailable ? unknown : copy.sample;
 		const mxStatus = !mx.state ? unknown : mx.isNullMx ? 'Null MX'
 			: mx.nullMxConflict ? t('mx.nullConflict.title')

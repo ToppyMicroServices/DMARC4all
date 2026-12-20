@@ -1451,9 +1451,11 @@ html[data-resolver-mode="auto"] #resolver-error {
 .check-row, .repro-details { border-top: 1px solid var(--line); font-size: 15px; }
 .check-row > span, .check-row > summary > span { margin-inline-start: 1em; color: var(--muted); }
 div.check-row { padding: 12px 0; }
-.selector-row { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-block: 6px; }
-.selector-row code { color: var(--accent-bright); }
-.selector-row span:last-child { margin-inline-start: auto; }
+.selector-row { margin-inline-start: 14px; font-size: 14px; }
+.selector-row + .selector-row { border-top: 1px solid var(--line); }
+div.selector-row { padding-block: 12px; }
+.selector-row code { color: var(--accent-bright); margin-inline-end: 6px; }
+.selector-row span { color: var(--ink-soft); }
 .check-row .mono { margin-block: 8px; }
 @media (max-width: 760px) {
   .report-root { scroll-margin-top: 10px; }
@@ -1463,8 +1465,6 @@ div.check-row { padding: 12px 0; }
   .score-breakdown li { grid-template-columns: 2.35em minmax(0, 1fr); gap: 3px 6px; padding-block: 13px; }
   .deduction-action { grid-column: 2; font-size: 15px; }
   .points { font-size: inherit; }
-  .selector-row { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .selector-row span:last-child { margin-inline-start: 0; }
 }
 
 .score-sub {
