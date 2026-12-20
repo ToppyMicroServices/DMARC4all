@@ -45,7 +45,7 @@ test('one list reconciles DMARC, rounded SPF, partial DANE and one charge for re
 		dane: { state: 'partial', hosts: [{ host: 'm1', state: 'validated' }, { host: 'm2', state: 'missing' }] }
 	});
 	assert.deepEqual(rows.map(row => row.points), [15, 5, 3, 3, 3, 2]);
-	assert.deepEqual(rows.filter(row => row.protocol === 'DMARC').map(row => row.reason), ['監視のみ（p=none）', '集計レポートの宛先なし（rua）', 'サブドメインの方針を個別に指定していません（sp）']);
+	assert.deepEqual(rows.filter(row => row.protocol === 'DMARC').map(row => row.reason), ['監視のみ（p=none）', '集計レポートの宛先なし（rua）', 'サブドメインの個別方針なし（sp）']);
 	assert.match(rows.at(-1).action, /変更不要/);
 	assert.match(rows.find(row => row.protocol === 'SPF').reason, /ソフトフェイル.*~all.*IP/);
 	assert.equal(rows.find(row => row.protocol === 'DANE').detail, 'm2');

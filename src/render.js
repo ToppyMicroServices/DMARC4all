@@ -205,9 +205,9 @@ export function createRenderer(deps) {
 		if (isJa()) {
 			const names = snapshot.unresolved
 				.filter(name => !(snapshot.manual && name === 'MTA-STS'))
-				.map(name => name.replace(/^TXT · (.+)$/, '$1（一部の TXT レコード）'));
+				.map(name => name === 'TXT · DKIM' ? 'DKIM の一部のセレクター' : name.replace(/^TXT · (.+)$/, '$1 の TXT レコード'));
 			return [
-				names.length && '未確認の項目があります（' + names.join('、') + '）。',
+				names.length && '未確認　' + names.join('、'),
 				snapshot.manual && japaneseResult.manualPolicy
 			].filter(Boolean).join(' ');
 		}
