@@ -25,11 +25,50 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Select from the complete diff
+        id: plan
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        shell: python3 -I {0}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          import os
+          import subprocess
+
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+
+          # Only explicit exclusions may skip a check. Missing output runs it.
+          base, head = os.environ["BASE"], os.environ["HEAD_SHA"]
+          if os.environ["GITHUB_EVENT_NAME"] == "pull_request":
+              bases = git("merge-base", "--all", base, head).splitlines()
+              if len(bases) != 1:
+                  raise SystemExit(0)
+              base = bases[0].decode()
+          raw = git("diff", "--name-only", "-z", "--no-renames",
+                    "--ignore-submodules=none", base, head, "--")
+          if not raw:
+              raise SystemExit(0)
+          paths = set(os.fsdecode(raw[:-1]).split("\0"))
+          if all(p.startswith("tests/browser/") or p in {
+              "README.md", "SECURITY.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
+              "styles.css", "playwright.config.js", "favicon.ico", "apple-touch-icon.png",
+              "icon-192.png", "icon-512.png", "docs/roadmap.md"} for p in paths):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  print("model=skip", file=out)
+
       - uses: actions/setup-node@v7
+        if: steps.plan.outputs.model != 'skip'
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --prefix formal
+        if: steps.plan.outputs.model != 'skip'
       - name: Check Quint invariants and replay score traces
+        if: steps.plan.outputs.model != 'skip'
         run: npm run verify:score
 
   test:
