@@ -7,6 +7,7 @@ import {
 	buildDmarcTreeWalk,
 	discoverDmarcPolicy,
 	discoverOrganizationalDomain,
+	formatReadinessRate,
 	DIAGNOSIS_RESULT_SCHEMA_VERSION,
 	readinessEvidenceFromDiagnosis
 } from '../src/authentication-core.js';
@@ -254,16 +255,18 @@ test('readiness follows supplied effective policy instead of the raw p tag', () 
 });
 
 test('diagnosis and RUA evidence keeps subdomain inventory coverage explicit', () => {
-	const evidence = readinessEvidenceFromDiagnosis({
+	const diagnosis = {
 		domain: 'example.com',
 		authentication: { effectivePolicy: 'reject', source: { domain: 'example.com' } },
 		observations: {
 			dmarc: { record: 'v=DMARC1; p=reject; sp=reject; rua=mailto:dmarc@example.com' },
 			spf: { records: ['v=spf1 -all'] },
-			dkim: { confirmedSelectors: ['selector1'] }
+			dkim: { confirmedSelectors: ['selector1'] },
+			subdomains: { scanEnabled: true, found: ['mail.example.com'] }
 		},
 		errors: []
-	}, {
+	};
+	const summary = {
 		totalMessages: 100,
 		alignedMessages: 100,
 		unalignedMessages: 0,
@@ -271,12 +274,57 @@ test('diagnosis and RUA evidence keeps subdomain inventory coverage explicit', (
 		spfOnlyMessages: 0,
 		observationDays: 7,
 		failureContributors: []
-	});
+	};
+	const evidence = readinessEvidenceFromDiagnosis(diagnosis, summary);
 	const readiness = assessEnforcementReadiness(evidence);
 	assert.equal(evidence.subdomainCoverage, 'unknown');
 	assert.equal(readiness.decision, 'CONDITIONALLY_READY');
 	assert.ok(readiness.reasons.some((reason) => reason.code === 'SUBDOMAIN_COVERAGE_UNKNOWN'));
 	assert.equal(readiness.status, 'reject_enforced');
+	for (const inventoryConfirmed of [false, 'false', 'true']) {
+		assert.equal(readinessEvidenceFromDiagnosis(diagnosis, summary, { inventoryConfirmed }).subdomainCoverage, 'unknown');
+	}
+	const confirmed = readinessEvidenceFromDiagnosis(diagnosis, summary, { inventoryConfirmed: true });
+	assert.equal(confirmed.subdomainCoverage, 'explicit');
+	assert.equal(assessEnforcementReadiness(confirmed).decision, 'READY');
+	assert.equal(assessEnforcementReadiness({ ...confirmed, ruaSummary: null }).decision, 'INSUFFICIENT_EVIDENCE');
+	assert.equal(assessEnforcementReadiness({ ...confirmed, knownSenderFailures: 1 }).decision, 'NOT_READY');
+	const inapplicable = { ...diagnosis, summary: { enforcementReadinessApplicable: false } };
+	assert.equal(readinessEvidenceFromDiagnosis(inapplicable, summary, { inventoryConfirmed: true }).subdomainCoverage, 'unknown');
+	assert.equal(readinessEvidenceFromDiagnosis(diagnosis, summary).subdomainCoverage, 'unknown');
+});
+
+test('readiness requires confirmed alignment while separating unknowns from known failures', () => {
+	function assess(alignedMessages, unknownMessages, minimumAlignedRate = 0.98) {
+		return assessEnforcementReadiness({
+			dmarcRecord: 'v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com',
+			spfRecords: ['v=spf1 -all'],
+			confirmedDkimSelectors: ['selector1'],
+			subdomainCoverage: 'explicit',
+			nonexistentDomainPolicy: 'quarantine',
+			thresholds: { minimumAlignedRate },
+			ruaSummary: { totalMessages: 100, alignedMessages, unknownMessages, observationDays: 7 }
+		});
+	}
+	const partial = assess(96, 4);
+	assert.equal(partial.decision, 'CONDITIONALLY_READY');
+	assert.deepEqual(partial.decisionBlockers, []);
+	assert.deepEqual(partial.warnings, ['RUA_ALIGNMENT_BELOW_TARGET']);
+	assert.deepEqual(assess(94, 6).warnings, ['RUA_ALIGNMENT_BELOW_TARGET', 'RUA_UNKNOWN_RATE_HIGH']);
+	assert.equal(assess(98, 2).decision, 'READY');
+	assert.equal(assess(98, 0).decision, 'READY');
+	assert.equal(assess(90, 0, 0.90).decision, 'READY');
+	assert.equal(assess(89, 1, 0.90).decision, 'CONDITIONALLY_READY');
+	assert.equal(assess(89, 0, 0.90).decision, 'NOT_READY');
+	assert.equal(assess(97, 0).decisionBlockers[0].code, 'RUA_UNALIGNED_RATE_HIGH');
+});
+
+test('displayed rates keep observations on the correct side of a readiness threshold', () => {
+	assert.equal(formatReadinessRate(0.98, 1), '98.0%');
+	assert.equal(formatReadinessRate(0.9799, 1), '97.99%');
+	assert.equal(formatReadinessRate(0.97999), '97.999%');
+	assert.equal(formatReadinessRate(0.97999999), '<98%');
+	assert.equal(formatReadinessRate(0.02000001), '>2%');
 });
 
 test('readiness distinguishes known sender failures from unknown contributors', () => {

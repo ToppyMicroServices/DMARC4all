@@ -1,8 +1,8 @@
-import { MAX_MESSAGE_INPUT_BYTES, analyzeMessageInput } from './src/message-analysis.js?v=23';
-import { HEADER_ANALYZER_MESSAGES } from './src/header-analyzer-i18n.js?v=23';
+import { MAX_MESSAGE_INPUT_BYTES, analyzeMessageInput } from './src/message-analysis.js?v=24';
+import { HEADER_ANALYZER_MESSAGES } from './src/header-analyzer-i18n.js?v=24';
 import { downloadJson } from './src/local-export.js?v=23';
 import { registerPwa } from './src/pwa.js?v=23';
-import { createToolI18n } from './src/tool-i18n.js?v=23';
+import { createToolI18n } from './src/tool-i18n.js?v=24';
 
 const form = document.getElementById('header-analysis-form');
 const input = document.getElementById('header-analysis-input');
@@ -10,6 +10,7 @@ const fileInput = document.getElementById('header-analysis-file');
 const fileName = document.getElementById('header-analysis-file-name');
 const result = document.getElementById('header-analysis-result');
 const exportButton = document.getElementById('header-analysis-export');
+const submitButton = form.querySelector('button[type="submit"]');
 const t = createToolI18n(HEADER_ANALYZER_MESSAGES);
 
 let inputType = 'headers';
@@ -23,10 +24,11 @@ function initializeLocalizedPage() {
 	const description = document.querySelector('meta[name="description"]');
 	if (description) description.setAttribute('content', t('page.description'));
 	if (input) input.setAttribute('placeholder', t('page.placeholder'));
-
+	if (latestAnalysis) renderAnalysis(latestAnalysis);
 }
 
 initializeLocalizedPage();
+t.onLanguageChange(initializeLocalizedPage);
 
 function element(name, text = '', className = '') {
 	const node = document.createElement(name);
@@ -65,9 +67,24 @@ function invalidateExport() {
 	if (exportButton) exportButton.disabled = true;
 }
 
+function localizedElement(name, key, className) {
+	const node = element(name, t(key), className);
+	node.dataset.toolI18n = key;
+	return node;
+}
+
+function showPending() {
+	const key = input.value ? 'page.pending' : 'page.waiting';
+	// Avoid repeating the live region announcement on every keystroke.
+	if (result.firstElementChild?.dataset.toolI18n !== key) {
+		result.replaceChildren(localizedElement('p', key, 'muted'));
+	}
+}
+
 function renderAnalysis(analysis) {
-	latestAnalysis = uniqueFromDomain(analysis) ? analysis : null;
-	if (exportButton) exportButton.disabled = !latestAnalysis;
+	// An ambiguous From domain can still be displayed, but cannot be exported.
+	latestAnalysis = analysis;
+	if (exportButton) exportButton.disabled = !uniqueFromDomain(analysis);
 	result.replaceChildren();
 	const summary = element('section', '', 'header-analysis-summary');
 	summary.append(element('h2', t('analysis.evidence')));
@@ -107,8 +124,8 @@ function renderError(error, messageKey = '') {
 	invalidateExport();
 	result.replaceChildren();
 	const panel = element('section', '', 'header-analysis-error');
-	panel.append(element('h2', t('error.title')));
-	panel.append(element('p', t(messageKey || errorMessageKey(error))));
+	panel.append(localizedElement('h2', 'error.title'));
+	panel.append(localizedElement('p', messageKey || errorMessageKey(error)));
 	result.append(panel);
 }
 
@@ -117,6 +134,11 @@ if (fileInput) {
 		inputVersion += 1;
 		const selectedVersion = inputVersion;
 		invalidateExport();
+		input.value = '';
+		inputType = 'headers';
+		fileName.textContent = '';
+		submitButton.disabled = false;
+		showPending();
 		const [file] = fileInput.files || [];
 		if (!file) return;
 		if (file.size > MAX_MESSAGE_INPUT_BYTES) {
@@ -124,15 +146,20 @@ if (fileInput) {
 			fileInput.value = '';
 			return;
 		}
+		submitButton.disabled = true;
 		try {
 			const value = await file.text();
 			if (selectedVersion !== inputVersion) return;
 			input.value = value;
 			inputType = 'eml';
 			fileName.textContent = file.name;
+			showPending();
 		} catch (error) {
 			if (selectedVersion !== inputVersion) return;
+			fileInput.value = '';
 			renderError(error, 'error.fileRead');
+		} finally {
+			if (selectedVersion === inputVersion) submitButton.disabled = false;
 		}
 	});
 }
@@ -142,13 +169,17 @@ if (input) {
 		inputVersion += 1;
 		invalidateExport();
 		inputType = 'headers';
+		submitButton.disabled = false;
+		if (fileInput) fileInput.value = '';
 		if (fileName) fileName.textContent = '';
+		showPending();
 	});
 }
 
 if (form) {
 	form.addEventListener('submit', (event) => {
 		event.preventDefault();
+		if (submitButton.disabled) return;
 		invalidateExport();
 		try {
 			renderAnalysis(analyzeMessageInput(input.value, { inputType }));
@@ -162,10 +193,7 @@ if (exportButton) {
 	exportButton.addEventListener('click', () => {
 		if (!latestAnalysis) return;
 		const rootDomain = uniqueFromDomain(latestAnalysis);
-		if (!rootDomain) {
-			invalidateExport();
-			return;
-		}
+		if (!rootDomain) return;
 		downloadJson(`dmarc4all-header-${rootDomain}.json`, {
 			format: 'dmarc4all-header-analysis',
 			schemaVersion: '1.0.0',

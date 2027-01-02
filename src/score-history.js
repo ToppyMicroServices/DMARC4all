@@ -44,9 +44,18 @@ export function scoreSnapshot(results) {
 	};
 }
 
+export class ScoreFileError extends TypeError {
+	constructor(reason) {
+		super(`Incompatible score file (${reason})`);
+		this.reason = reason;
+	}
+}
+
 function validate(s) {
 	const integer = (key, n) => Number.isInteger(n) && n >= 0 && n <= limits[key];
-	if (s?.format !== format || s.version !== version || !profiles.includes(s.profile)
+	if (s?.format !== format || typeof s.version !== 'string') throw new TypeError('Invalid score snapshot');
+	if (s.version !== version) throw new ScoreFileError('wrongVersion');
+	if (!profiles.includes(s.profile)
 		|| typeof s.domain !== 'string' || !s.domain || typeof s.observedAt !== 'string'
 		|| !Number.isFinite(Date.parse(s.observedAt)) || new Date(s.observedAt).toISOString() !== s.observedAt
 		|| typeof s.manual !== 'boolean' || !Array.isArray(s.unresolved)
@@ -61,9 +70,8 @@ function validate(s) {
 export function compareScores(before, after) {
 	validate(before);
 	validate(after);
-	if (before.domain !== after.domain || Date.parse(before.observedAt) >= Date.parse(after.observedAt)) {
-		throw new TypeError('Expected an earlier observation of the same domain');
-	}
+	if (before.domain !== after.domain) throw new ScoreFileError('wrongDomain');
+	if (Date.parse(before.observedAt) >= Date.parse(after.observedAt)) throw new ScoreFileError('notEarlier');
 	if (before.profile !== after.profile || [before, after].some(s => s.manual || s.unresolved.length || s.overall === null)) {
 		return { delta: null, changes: [] };
 	}
@@ -75,5 +83,10 @@ export function compareScores(before, after) {
 export async function readEarlierScore(file, current) {
 	if (file.size > 65536) throw new RangeError('Score file exceeds 64 KiB');
 	const before = JSON.parse(await file.text());
-	return { ...compareScores(before, current), observedAt: before.observedAt };
+	const comparison = compareScores(before, current);
+	if (comparison.delta === null) {
+		const { profile, manual, unresolved, overall } = before;
+		comparison.earlier = { profile, manual, unresolved, overall };
+	}
+	return { ...comparison, observedAt: before.observedAt };
 }

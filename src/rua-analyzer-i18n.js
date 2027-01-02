@@ -10,6 +10,14 @@ function messages(values) {
 
 export const RUA_ANALYZER_MESSAGES = {
 	en: messages({
+		'page.pending': "Reports selected. Run the analysis to see results.",
+		'readiness.inventory': "I have checked all sending subdomains of {domain}, including whether there are none.",
+		'readiness.checkInventory': "Check the sending subdomain inventory before confirming above.",
+		'readiness.notApplicable': "This diagnosis describes a domain that does not use email. Readiness does not apply.",
+		'readiness.observed': "Messages ({count}) · UTC calendar days ({days})",
+		'readiness.volume': "The message count is {count}. At least {min} messages are required.",
+		'readiness.period': "The reports cover {days} of the required {min} UTC calendar days.",
+		'readiness.spfOnly': "Aligned by SPF alone",
 		'page.tls': "Read a TLS report (TLS-RPT)",
 		'lang.label': 'Language', 'page.documentTitle': 'RUA Analyzer | DMARC4all', 'page.description': 'Browser-local RFC 9990 DMARC aggregate report analyzer for XML, gzip, and ZIP files.',
 		'page.pill': 'Browser-local', 'page.title': 'RUA Analyzer', 'page.intro': 'Load RFC 9990 aggregate reports in XML, gzip, or ZIP form. Files remain in this browser.',
@@ -35,6 +43,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.authentication-result-unavailable': 'Authentication result unavailable', 'failure.override': 'override: {type}'
 	}),
 	ja: messages({
+		'page.pending': "未解析です。「レポートを解析」を押すと、選択したファイルの結果が表示されます。",
+		'readiness.inventory': "{domain} でメール送信に使うサブドメインをすべて確認しました（該当なしの場合を含む）",
+		'readiness.checkInventory': "送信に使うサブドメインの一覧を確認し、上の欄にチェックを入れてください。",
+		'readiness.notApplicable': "この診断ではメールを使用しないドメインのため、移行準備の判定は対象外です。",
+		'readiness.observed': "{days}日間（UTCの暦日）・{count}通",
+		'readiness.volume': "現在は{count}通です。判定には{min}通以上が必要です。",
+		'readiness.period': "現在は{days}日分です。UTCの暦日で{min}日分以上が必要です。",
+		'readiness.spfOnly': "SPFのみ一致",
 		'page.tls': "TLS-RPT を日本語で読む",
 		'lang.label': '言語', 'page.documentTitle': 'RUAレポート解析 | DMARC4all', 'page.description': 'RFC 9990のDMARC集約レポートをXML、gzip、ZIPからブラウザー内だけで解析します。',
 		'page.pill': 'ブラウザー内で処理', 'page.title': 'RUAレポート解析', 'page.intro': 'RFC 9990の集約レポートをXML、gzip、ZIP形式で読み込みます。ファイルはブラウザー外へ送信されません。',
@@ -58,6 +74,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF不一致', 'failure.spf-unknown': 'SPF不明', 'failure.dkim-not-aligned': 'DKIM不一致', 'failure.dkim-unknown': 'DKIM不明', 'failure.authentication-result-unavailable': '認証結果を利用できません', 'failure.override': '上書き理由: {type}'
 	}),
 	es: messages({
+		'page.pending': "Informes seleccionados. Inicia el análisis para ver los resultados.",
+		'readiness.inventory': "He comprobado todos los subdominios de envío de {domain}, incluso si no hay ninguno.",
+		'readiness.checkInventory': "Revisa el inventario de subdominios de envío antes de marcar la casilla.",
+		'readiness.notApplicable': "El diagnóstico indica que este dominio no usa correo. La evaluación no procede.",
+		'readiness.observed': "{count} mensajes en {days} días naturales UTC",
+		'readiness.volume': "Se observaron {count} mensajes. Se requieren al menos {min}.",
+		'readiness.period': "Se cubrieron {days} días naturales UTC. Se requieren al menos {min}.",
+		'readiness.spfOnly': "Alineación solo por SPF",
 		'page.tls': "Leer un informe TLS (TLS-RPT)",
 		'lang.label': 'Idioma', 'page.documentTitle': 'Analizador RUA | DMARC4all', 'page.description': 'Analizador local de informes agregados DMARC RFC 9990 en XML, gzip y ZIP.',
 		'page.pill': 'Local en el navegador', 'page.title': 'Analizador RUA', 'page.intro': 'Cargue informes agregados RFC 9990 en formato XML, gzip o ZIP. Los archivos permanecen en este navegador.',
@@ -81,6 +105,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF no alineado', 'failure.spf-unknown': 'SPF desconocido', 'failure.dkim-not-aligned': 'DKIM no alineado', 'failure.dkim-unknown': 'DKIM desconocido', 'failure.authentication-result-unavailable': 'Resultado de autenticación no disponible', 'failure.override': 'excepción: {type}'
 	}),
 	de: messages({
+		'page.pending': "Berichte ausgewählt. Analyse starten, um die Ergebnisse zu sehen.",
+		'readiness.inventory': "Ich habe alle sendenden Subdomains von {domain} geprüft, auch den Fall, dass es keine gibt.",
+		'readiness.checkInventory': "Prüfen Sie die Liste der sendenden Subdomains vor der Bestätigung.",
+		'readiness.notApplicable': "Diese Domain verwendet laut Diagnose keine E-Mail. Die Bewertung entfällt.",
+		'readiness.observed': "{count} Nachrichten an {days} UTC-Kalendertagen",
+		'readiness.volume': "{count} Nachrichten erfasst. Mindestens {min} erforderlich.",
+		'readiness.period': "{days} UTC-Kalendertage erfasst. Mindestens {min} erforderlich.",
+		'readiness.spfOnly': "Nur über SPF ausgerichtet",
 		'page.tls': "TLS-Bericht lesen (TLS-RPT)",
 		'lang.label': 'Sprache', 'page.documentTitle': 'RUA-Analyse | DMARC4all', 'page.description': 'Lokale Analyse von DMARC-Sammelberichten nach RFC 9990 aus XML-, gzip- und ZIP-Dateien.',
 		'page.pill': 'Lokal im Browser', 'page.title': 'RUA-Analyse', 'page.intro': 'Laden Sie Sammelberichte nach RFC 9990 als XML, gzip oder ZIP. Die Dateien bleiben in diesem Browser.',
@@ -104,6 +136,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF nicht ausgerichtet', 'failure.spf-unknown': 'SPF unbekannt', 'failure.dkim-not-aligned': 'DKIM nicht ausgerichtet', 'failure.dkim-unknown': 'DKIM unbekannt', 'failure.authentication-result-unavailable': 'Authentifizierungsergebnis nicht verfügbar', 'failure.override': 'Ausnahme: {type}'
 	}),
 	ko: messages({
+		'page.pending': "보고서를 선택했습니다. 분석을 실행하면 결과가 표시됩니다.",
+		'readiness.inventory': "{domain}에서 메일을 보내는 하위 도메인을 모두 확인했습니다(없는 경우 포함).",
+		'readiness.checkInventory': "위 항목을 선택하기 전에 발신 하위 도메인 목록을 확인하세요.",
+		'readiness.notApplicable': "메일을 사용하지 않는 도메인으로 진단되어 준비 상태를 평가하지 않습니다.",
+		'readiness.observed': "UTC 기준 {days}일간 {count}통",
+		'readiness.volume': "현재 {count}통입니다. 최소 {min}통이 필요합니다.",
+		'readiness.period': "UTC 기준 {days}일분입니다. 최소 {min}일분이 필요합니다.",
+		'readiness.spfOnly': "SPF만 정렬됨",
 		'page.tls': "TLS 보고서 읽기(TLS-RPT)",
 		'lang.label': '언어', 'page.documentTitle': 'RUA 분석기 | DMARC4all', 'page.description': 'RFC 9990 DMARC 집계 보고서의 XML, gzip, ZIP 파일을 브라우저 안에서 분석합니다.',
 		'page.pill': '브라우저 내부 처리', 'page.title': 'RUA 분석기', 'page.intro': 'RFC 9990 집계 보고서를 XML, gzip 또는 ZIP 형식으로 불러옵니다. 파일은 이 브라우저 안에만 남습니다.',
@@ -127,6 +167,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF 정렬되지 않음', 'failure.spf-unknown': 'SPF 알 수 없음', 'failure.dkim-not-aligned': 'DKIM 정렬되지 않음', 'failure.dkim-unknown': 'DKIM 알 수 없음', 'failure.authentication-result-unavailable': '인증 결과를 사용할 수 없음', 'failure.override': '예외: {type}'
 	}),
 	vi: messages({
+		'page.pending': "Đã chọn báo cáo. Hãy chạy phân tích để xem kết quả.",
+		'readiness.inventory': "Tôi đã kiểm tra tất cả tên miền phụ gửi thư của {domain}, kể cả trường hợp không có tên miền nào.",
+		'readiness.checkInventory': "Kiểm tra danh sách tên miền phụ gửi thư trước khi đánh dấu xác nhận.",
+		'readiness.notApplicable': "Theo chẩn đoán, tên miền này không sử dụng email nên không cần đánh giá mức sẵn sàng.",
+		'readiness.observed': "{count} thư trong {days} ngày theo lịch UTC",
+		'readiness.volume': "Đã ghi nhận {count} thư. Cần ít nhất {min} thư.",
+		'readiness.period': "Đã ghi nhận {days} ngày theo lịch UTC. Cần ít nhất {min} ngày.",
+		'readiness.spfOnly': "Chỉ khớp SPF",
 		'page.tls': "Đọc báo cáo TLS (TLS-RPT)",
 		'lang.label': 'Ngôn ngữ', 'page.documentTitle': 'Trình phân tích RUA | DMARC4all', 'page.description': 'Phân tích báo cáo tổng hợp DMARC RFC 9990 từ XML, gzip và ZIP ngay trong trình duyệt.',
 		'page.pill': 'Cục bộ trong trình duyệt', 'page.title': 'Trình phân tích RUA', 'page.intro': 'Nạp báo cáo tổng hợp RFC 9990 ở dạng XML, gzip hoặc ZIP. Tệp chỉ ở trong trình duyệt này.',
@@ -150,6 +198,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF chưa căn chỉnh', 'failure.spf-unknown': 'SPF không xác định', 'failure.dkim-not-aligned': 'DKIM chưa căn chỉnh', 'failure.dkim-unknown': 'DKIM không xác định', 'failure.authentication-result-unavailable': 'Không có kết quả xác thực', 'failure.override': 'ngoại lệ: {type}'
 	}),
 	th: messages({
+		'page.pending': "เลือกไฟล์แล้ว เริ่มวิเคราะห์เพื่อดูผล",
+		'readiness.inventory': "ฉันตรวจสอบโดเมนย่อยที่ใช้ส่งอีเมลทั้งหมดของ {domain} แล้ว รวมถึงกรณีที่ไม่มีโดเมนย่อยที่ใช้ส่ง",
+		'readiness.checkInventory': "ตรวจสอบรายชื่อโดเมนย่อยที่ใช้ส่งอีเมลก่อนทำเครื่องหมายยืนยัน",
+		'readiness.notApplicable': "ผลวินิจฉัยระบุว่าโดเมนนี้ไม่ได้ใช้อีเมล จึงไม่ต้องประเมินความพร้อม",
+		'readiness.observed': "{count} ฉบับ ครอบคลุม {days} วันตามปฏิทิน UTC",
+		'readiness.volume': "พบ {count} ฉบับ ต้องมีอย่างน้อย {min} ฉบับ",
+		'readiness.period': "ครอบคลุม {days} วันตามปฏิทิน UTC ต้องมีอย่างน้อย {min} วัน",
+		'readiness.spfOnly': "สอดคล้องเฉพาะ SPF",
 		'page.tls': "อ่านรายงาน TLS (TLS-RPT)",
 		'lang.label': 'ภาษา', 'page.documentTitle': 'เครื่องมือวิเคราะห์ RUA | DMARC4all', 'page.description': 'วิเคราะห์รายงานรวม DMARC ตาม RFC 9990 จาก XML, gzip และ ZIP ภายในเบราว์เซอร์',
 		'page.pill': 'ประมวลผลในเบราว์เซอร์', 'page.title': 'เครื่องมือวิเคราะห์ RUA', 'page.intro': 'โหลดรายงานรวม RFC 9990 ในรูปแบบ XML, gzip หรือ ZIP ไฟล์จะอยู่ในเบราว์เซอร์นี้เท่านั้น',
@@ -173,6 +229,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF ไม่ตรงกัน', 'failure.spf-unknown': 'ไม่ทราบ SPF', 'failure.dkim-not-aligned': 'DKIM ไม่ตรงกัน', 'failure.dkim-unknown': 'ไม่ทราบ DKIM', 'failure.authentication-result-unavailable': 'ไม่มีผลการยืนยันตัวตน', 'failure.override': 'ข้อยกเว้น: {type}'
 	}),
 	km: messages({
+		'page.pending': "បានជ្រើសរបាយការណ៍។ សូមចាប់ផ្ដើមវិភាគដើម្បីមើលលទ្ធផល។",
+		'readiness.inventory': "ខ្ញុំបានពិនិត្យគ្រប់ដែនរងដែលផ្ញើអ៊ីមែលរបស់ {domain} រួមទាំងករណីដែលគ្មានដែនរងផ្ញើអ៊ីមែល។",
+		'readiness.checkInventory': "ពិនិត្យបញ្ជីដែនរងដែលផ្ញើអ៊ីមែល មុននឹងធីកប្រអប់ខាងលើ។",
+		'readiness.notApplicable': "ដែននេះមិនប្រើអ៊ីមែលទេ ដូច្នេះមិនចាំបាច់វាយតម្លៃការត្រៀមខ្លួនទេ។",
+		'readiness.observed': "សារ {count} ក្នុង {days} ថ្ងៃតាមប្រតិទិន UTC",
+		'readiness.volume': "បានកត់ត្រាសារ {count}។ ត្រូវការយ៉ាងតិច {min}។",
+		'readiness.period': "បានកត់ត្រា {days} ថ្ងៃតាមប្រតិទិន UTC។ ត្រូវការយ៉ាងតិច {min} ថ្ងៃ។",
+		'readiness.spfOnly': "ត្រូវគ្នាតែ SPF",
 		'page.tls': "អានរបាយការណ៍ TLS (TLS-RPT)",
 		'lang.label': 'ភាសា', 'page.documentTitle': 'កម្មវិធីវិភាគ RUA | DMARC4all', 'page.description': 'វិភាគរបាយការណ៍សរុប DMARC RFC 9990 ពី XML, gzip និង ZIP ក្នុងកម្មវិធីរុករក។',
 		'page.pill': 'ដំណើរការក្នុងកម្មវិធីរុករក', 'page.title': 'កម្មវិធីវិភាគ RUA', 'page.intro': 'ផ្ទុករបាយការណ៍សរុប RFC 9990 ជា XML, gzip ឬ ZIP។ ឯកសារនៅតែក្នុងកម្មវិធីរុករកនេះ។',
@@ -196,6 +260,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF មិនតម្រឹម', 'failure.spf-unknown': 'SPF មិនស្គាល់', 'failure.dkim-not-aligned': 'DKIM មិនតម្រឹម', 'failure.dkim-unknown': 'DKIM មិនស្គាល់', 'failure.authentication-result-unavailable': 'មិនមានលទ្ធផលផ្ទៀងផ្ទាត់', 'failure.override': 'ករណីលើកលែង: {type}'
 	}),
 	my: messages({
+		'page.pending': "အစီရင်ခံစာများ ရွေးပြီးပါပြီ။ ရလဒ်ကြည့်ရန် စိစစ်ပါ။",
+		'readiness.inventory': "{domain} အတွက် အီးမေးလ်ပို့သော ဒိုမိန်းခွဲအားလုံး သို့မဟုတ် မရှိကြောင်း စစ်ဆေးပြီးပါပြီ။",
+		'readiness.checkInventory': "အပေါ်တွင် အတည်မပြုမီ စာပို့ဒိုမိန်းခွဲစာရင်းကို စစ်ဆေးပါ။",
+		'readiness.notApplicable': "ဤဒိုမိန်းသည် အီးမေးလ်မသုံးသောကြောင့် အဆင်သင့်ဖြစ်မှု စစ်ဆေးရန် မလိုပါ။",
+		'readiness.observed': "UTC ပြက္ခဒိန်ရက် {days} ရက်တွင် စာ {count} စောင်",
+		'readiness.volume': "စာ {count} စောင် ရှိသည်။ အနည်းဆုံး {min} စောင် လိုသည်။",
+		'readiness.period': "UTC ပြက္ခဒိန်ရက် {days} ရက် ရှိသည်။ အနည်းဆုံး {min} ရက် လိုသည်။",
+		'readiness.spfOnly': "SPF ဖြင့်သာ ကိုက်ညီသည်",
 		'page.tls': "TLS အစီရင်ခံစာ ဖတ်ရန် (TLS-RPT)",
 		'lang.label': 'ဘာသာစကား', 'page.documentTitle': 'RUA ခွဲခြမ်းစိတ်ဖြာကိရိယာ | DMARC4all', 'page.description': 'RFC 9990 DMARC စုစည်းအစီရင်ခံစာ XML, gzip နှင့် ZIP ကို ဘရောက်ဇာအတွင်း ခွဲခြမ်းသည်။',
 		'page.pill': 'ဘရောက်ဇာအတွင်းသာ', 'page.title': 'RUA ခွဲခြမ်းစိတ်ဖြာကိရိယာ', 'page.intro': 'RFC 9990 စုစည်းအစီရင်ခံစာကို XML, gzip သို့မဟုတ် ZIP ဖြင့် ဖတ်ပါ။ ဖိုင်များသည် ဤဘရောက်ဇာအတွင်းသာ ရှိနေမည်။',
@@ -219,6 +291,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF မကိုက်ညီ', 'failure.spf-unknown': 'SPF မသိရ', 'failure.dkim-not-aligned': 'DKIM မကိုက်ညီ', 'failure.dkim-unknown': 'DKIM မသိရ', 'failure.authentication-result-unavailable': 'အထောက်အထားရလဒ် မရနိုင်', 'failure.override': 'ချွင်းချက်: {type}'
 	}),
 	id: messages({
+		'page.pending': "Laporan dipilih. Jalankan analisis untuk melihat hasil.",
+		'readiness.inventory': "Saya telah memeriksa semua subdomain pengirim {domain}, termasuk bila tidak ada.",
+		'readiness.checkInventory': "Periksa daftar subdomain pengirim sebelum mencentang kotak di atas.",
+		'readiness.notApplicable': "Domain ini tidak menggunakan email sehingga penilaian kesiapan tidak berlaku.",
+		'readiness.observed': "{count} pesan dalam {days} hari kalender UTC",
+		'readiness.volume': "Tercatat {count} pesan. Perlu setidaknya {min} pesan.",
+		'readiness.period': "Tercakup {days} hari kalender UTC. Perlu setidaknya {min} hari.",
+		'readiness.spfOnly': "Selaras hanya melalui SPF",
 		'page.tls': "Baca laporan TLS (TLS-RPT)",
 		'lang.label': 'Bahasa', 'page.documentTitle': 'Penganalisis RUA | DMARC4all', 'page.description': 'Analisis lokal laporan agregat DMARC RFC 9990 dari XML, gzip, dan ZIP.',
 		'page.pill': 'Lokal di browser', 'page.title': 'Penganalisis RUA', 'page.intro': 'Muat laporan agregat RFC 9990 dalam bentuk XML, gzip, atau ZIP. Berkas tetap berada di browser ini.',
@@ -242,6 +322,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF tidak selaras', 'failure.spf-unknown': 'SPF tidak diketahui', 'failure.dkim-not-aligned': 'DKIM tidak selaras', 'failure.dkim-unknown': 'DKIM tidak diketahui', 'failure.authentication-result-unavailable': 'Hasil autentikasi tidak tersedia', 'failure.override': 'pengecualian: {type}'
 	}),
 	et: messages({
+		'page.pending': "Aruanded on valitud. Tulemuste nägemiseks käivita analüüs.",
+		'readiness.inventory': "Kontrollisin kõiki domeeni {domain} saatvaid alamdomeene või kinnitasin, et neid pole.",
+		'readiness.checkInventory': "Enne kinnitamist kontrolli saatvate alamdomeenide loendit.",
+		'readiness.notApplicable': "Diagnostika järgi ei kasuta domeen e-posti. Valmiduse hindamine ei kohaldu.",
+		'readiness.observed': "{count} kirja ja {days} kalendripäeva UTC järgi",
+		'readiness.volume': "Vaadeldud kirju on {count}. Vaja on vähemalt {min}.",
+		'readiness.period': "Kaetud on {days} kalendripäeva UTC järgi. Vaja on vähemalt {min}.",
+		'readiness.spfOnly': "Joondatud ainult SPF-i kaudu",
 		'page.tls': "Loe TLS-i aruannet (TLS-RPT)",
 		'lang.label': 'Keel', 'page.documentTitle': 'RUA analüsaator | DMARC4all', 'page.description': 'RFC 9990 DMARC-i koondaruannete kohalik analüüs XML-, gzip- ja ZIP-failidest.',
 		'page.pill': 'Kohalikult brauseris', 'page.title': 'RUA analüsaator', 'page.intro': 'Laadige RFC 9990 koondaruanded XML-, gzip- või ZIP-vormingus. Failid jäävad sellesse brauserisse.',
@@ -265,6 +353,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF pole joondatud', 'failure.spf-unknown': 'SPF teadmata', 'failure.dkim-not-aligned': 'DKIM pole joondatud', 'failure.dkim-unknown': 'DKIM teadmata', 'failure.authentication-result-unavailable': 'Autentimistulemus pole saadaval', 'failure.override': 'erand: {type}'
 	}),
 	zh: messages({
+		'page.pending': "已选择报告。请运行分析以查看结果。",
+		'readiness.inventory': "我已核实 {domain} 下所有发送邮件的子域名，包括确认没有此类子域名的情况。",
+		'readiness.checkInventory': "请先核对发信子域名清单，再勾选上方的确认框。",
+		'readiness.notApplicable': "诊断表明此域名不使用电子邮件，因此不适用此评估。",
+		'readiness.observed': "共 {count} 封邮件，覆盖 {days} 个 UTC 日历日",
+		'readiness.volume': "已观察到 {count} 封邮件，至少需要 {min} 封。",
+		'readiness.period': "已覆盖 {days} 个 UTC 日历日，至少需要 {min} 天。",
+		'readiness.spfOnly': "仅 SPF 对齐",
 		'page.tls': "查看 TLS 报告（TLS-RPT）",
 		'lang.label': '语言', 'page.documentTitle': 'RUA分析器 | DMARC4all', 'page.description': '在浏览器本地分析RFC 9990 DMARC聚合报告，支持XML、gzip和ZIP。',
 		'page.pill': '浏览器本地处理', 'page.title': 'RUA分析器', 'page.intro': '加载XML、gzip或ZIP格式的RFC 9990聚合报告。文件只保留在此浏览器中。',
@@ -288,6 +384,14 @@ export const RUA_ANALYZER_MESSAGES = {
 		'failure.spf-not-aligned': 'SPF未对齐', 'failure.spf-unknown': 'SPF未知', 'failure.dkim-not-aligned': 'DKIM未对齐', 'failure.dkim-unknown': 'DKIM未知', 'failure.authentication-result-unavailable': '身份验证结果不可用', 'failure.override': '例外: {type}'
 	}),
 	ru: messages({
+		'page.pending': "Отчёты выбраны. Запустите анализ, чтобы увидеть результаты.",
+		'readiness.inventory': "Я проверил все поддомены {domain}, с которых отправляют почту, или подтвердил их отсутствие.",
+		'readiness.checkInventory': "Перед подтверждением проверьте список отправляющих поддоменов.",
+		'readiness.notApplicable': "По данным диагностики домен не использует почту. Оценка готовности неприменима.",
+		'readiness.observed': "Сообщений — {count}, календарных дней по UTC — {days}",
+		'readiness.volume': "Получено сообщений — {count}. Требуется не менее {min}.",
+		'readiness.period': "Охвачено календарных дней по UTC — {days}. Требуется не менее {min}.",
+		'readiness.spfOnly': "Совпадение только по SPF",
 		'page.tls': "Открыть отчёт TLS (TLS-RPT)",
 		'lang.label': 'Язык', 'page.documentTitle': 'Анализатор RUA | DMARC4all', 'page.description': 'Локальный анализ сводных отчётов DMARC RFC 9990 из XML, gzip и ZIP.',
 		'page.pill': 'Локально в браузере', 'page.title': 'Анализатор RUA', 'page.intro': 'Загрузите сводные отчёты RFC 9990 в формате XML, gzip или ZIP. Файлы остаются в этом браузере.',
@@ -313,6 +417,14 @@ export const RUA_ANALYZER_MESSAGES = {
 };
 
 RUA_ANALYZER_MESSAGES.bn = messages({
+	'page.pending': "রিপোর্ট বাছাই করা হয়েছে। ফলাফল দেখতে বিশ্লেষণ চালান।",
+	'readiness.inventory': "{domain} থেকে মেইল পাঠানো সব সাবডোমেইন যাচাই করেছি, এমনকি কোনোটিই না থাকলেও।",
+	'readiness.checkInventory': "উপরের ঘরে টিক দেওয়ার আগে প্রেরক সাবডোমেইনের তালিকা যাচাই করুন।",
+	'readiness.notApplicable': "পরীক্ষা অনুযায়ী এই ডোমেইনে ইমেইল ব্যবহৃত হয় না। প্রস্তুতি মূল্যায়ন প্রযোজ্য নয়।",
+	'readiness.observed': "UTC ক্যালেন্ডারের {days} দিনে {count}টি বার্তা",
+	'readiness.volume': "{count}টি বার্তা পাওয়া গেছে। অন্তত {min}টি প্রয়োজন।",
+	'readiness.period': "UTC ক্যালেন্ডারের {days} দিন অন্তর্ভুক্ত। অন্তত {min} দিন প্রয়োজন।",
+	'readiness.spfOnly': "শুধু SPF মিলেছে",
 		'page.tls': "TLS প্রতিবেদন পড়ুন (TLS-RPT)",
 	'tables.sourceIp': 'Source IP', 'tables.dkimDomain': 'DKIM d=', 'tables.spfDomain': 'SPF domain',
 	'lang.label': 'ভাষা', 'page.documentTitle': 'RUA Analyzer | DMARC4all', 'page.description': 'Browser-এর ভেতরে XML, gzip ও ZIP file-এর RFC 9990 DMARC aggregate report বিশ্লেষণ করুন।',

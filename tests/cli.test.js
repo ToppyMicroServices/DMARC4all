@@ -5,11 +5,13 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { allAlignedXml, insufficientXml, partialUnknownXml } from './fixtures/readiness.js';
 
 test('CLI exposes the documented automation commands', () => {
 	const result = spawnSync(process.execPath, ['./bin/dmarc4all.js', '--help'], { encoding: 'utf8' });
 	assert.equal(result.status, 0);
 	for (const command of ['check', 'header', 'rua', 'readiness', 'snapshot', 'diff']) assert.match(result.stdout, new RegExp(`\\b${command}\\b`));
+	assert.match(result.stdout, /readiness .*--inventory-confirmed/);
 });
 
 test('CLI header command returns machine-readable local evidence', () => {
@@ -124,6 +126,38 @@ test('CLI RUA, readiness, and diff commands validate real outputs', async () => 
 	], { encoding: 'utf8' });
 	assert.equal(mismatch.status, 1);
 	assert.match(mismatch.stderr, /does not match the diagnosis policy domain/);
+});
+
+test('CLI inventory confirmation applies only to a single readiness run and preserves all other gates', () => {
+	const assess = (input, ...flags) => {
+		const result = spawnSync(process.execPath, [
+			'./bin/dmarc4all.js', 'readiness', '--diagnosis', 'examples/diagnosis-result.example.json', ...flags, '-', '--json'
+		], { encoding: 'utf8', input });
+		assert.equal(result.status, 0, result.stderr);
+		return JSON.parse(result.stdout).assessment;
+	};
+	const confirmed = '--inventory-confirmed';
+	assert.equal(assess(allAlignedXml, confirmed).decision, 'READY');
+	const unconfirmed = assess(allAlignedXml);
+	assert.equal(unconfirmed.decision, 'CONDITIONALLY_READY');
+	assert.deepEqual(unconfirmed.warnings, ['SUBDOMAIN_COVERAGE_UNKNOWN']);
+	assert.equal(assess(insufficientXml, confirmed).decision, 'INSUFFICIENT_EVIDENCE');
+	const partial = assess(partialUnknownXml, confirmed);
+	assert.equal(partial.decision, 'CONDITIONALLY_READY');
+	assert.deepEqual(partial.warnings, ['RUA_ALIGNMENT_BELOW_TARGET']);
+});
+
+test('CLI rejects inventory flag values, unrelated commands and inapplicable diagnoses', () => {
+	const noMail = JSON.stringify({ summary: { mailProfile: 'no_mail' } });
+	for (const [args, error] of [
+		[['readiness', '--inventory-confirmed=false'], /takes no value/],
+		[['rua', '--inventory-confirmed'], /Unknown option/],
+		[['readiness', '--diagnosis', '-', '--inventory-confirmed', 'examples/rua-report.example.xml'], /not applicable/]
+	]) {
+		const result = spawnSync(process.execPath, ['./bin/dmarc4all.js', ...args], { encoding: 'utf8', input: noMail });
+		assert.equal(result.status, 1);
+		assert.match(result.stderr, error);
+	}
 });
 
 test('CLI rejects invalid severity thresholds and oversized stdin before analysis', () => {

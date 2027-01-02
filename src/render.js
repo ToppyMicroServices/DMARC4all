@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-import { assessEnforcementReadiness, buildPortableReport } from './portable-report.js?v=23';
+import { assessEnforcementReadiness, buildPortableReport } from './portable-report.js?v=24';
 import { isExplicitNoMailProfile, spfHasAllQualifier } from './diagnostics.js?v=23';
 
-import { scoreLabels } from './score-labels.js?v=24';
-import { scoreSnapshot, readEarlierScore } from './score-history.js?v=23';
+import { scoreLabels } from './score-labels.js?v=25';
+import { scoreSnapshot, readEarlierScore, ScoreFileError } from './score-history.js?v=24';
 
 import { deductionRows, keyOutcome } from './result-rows.js?v=26';
 import { resultCopy } from './result-copy.js?v=26';
@@ -199,14 +199,26 @@ export function createRenderer(deps) {
 	}
 
 	function scoreNotice(snapshot, copy) {
-		if (!snapshot.unresolved.length || snapshot.overall === null) return '';
-		const names = snapshot.unresolved
+		if (snapshot.overall === null) return '';
+		const names = [...new Set(snapshot.unresolved)]
 			.filter(name => !(snapshot.manual && name === 'MTA-STS'))
 			.map(name => name === 'TXT · DKIM' ? copy.dkimPartial : name.replace(/^TXT · (.+)$/, '$1 TXT'));
 		return [
 			names.length && scoreLabels(getLang()).unresolved + ' · ' + names.join(isJa() ? '、' : ', '),
 			snapshot.manual && copy.manualPolicy
 		].filter(Boolean).join(' ');
+	}
+
+	function comparisonNotice(earlier, current, labels) {
+		const copy = resultCopy(getLang());
+		const issue = s => s.overall === null ? copy.unavailable : scoreNotice(s, copy);
+		const before = issue(earlier);
+		const after = issue(current);
+		return [
+			earlier.profile !== current.profile && labels.wrongProfile,
+			before && labels.incompleteFile + ' ' + before,
+			after && labels.incompleteCurrent + ' ' + after
+		].filter(Boolean).join('\n');
 	}
 
 	function wireScoreHistory(snapshot) {
@@ -227,14 +239,18 @@ export function createRenderer(deps) {
 			if (!file) return;
 			input.value = '';
 			compare.disabled = true;
+			output.textContent = '';
 			try {
-				const { delta, changes, observedAt } = await readEarlierScore(file, snapshot);
+				const { delta, changes, observedAt, earlier } = await readEarlierScore(file, snapshot);
+				if (delta === null) {
+					output.textContent = comparisonNotice(earlier, snapshot, labels);
+					return;
+				}
 				const detail = changes.map(c => c.key + ' ' + signed(c.points)).join(' · ');
-				output.textContent = delta === null ? labels.incomparable
-					: observedAt + ' → ' + snapshot.observedAt + '\n' + labels.change + ' ' + signed(delta)
-						+ ' · ' + (detail || labels.unchanged);
-			} catch {
-				output.textContent = labels.invalid;
+				output.textContent = observedAt + ' → ' + snapshot.observedAt + '\n' + labels.change + ' ' + signed(delta)
+					+ ' · ' + (detail || labels.unchanged);
+			} catch (error) {
+				output.textContent = error instanceof ScoreFileError ? labels[error.reason] : labels.invalid;
 			} finally {
 				compare.disabled = false;
 			}

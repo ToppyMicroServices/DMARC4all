@@ -58,11 +58,29 @@ test('score export and local comparison distinguish an unchecked 100 from observ
 		await (await picker).setFiles({ name: 'earlier.score.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
 	}
 	await compare(before);
-	await expect(page.locator('.score-delta')).toContainText('MTA-STS +5');
-	await compare({ ...before, domain: 'elsewhere.example' });
-	await expect(page.locator('.score-delta')).toContainText('同じドメイン');
-	await compare({ ...before, unresolved: ['DKIM'] });
-	await expect(page.locator('.score-delta')).toContainText('自動');
+	const delta = page.locator('.score-delta');
+	await expect(delta).toContainText('MTA-STS +5');
+	for (const [patch, message] of [
+		[{ domain: 'elsewhere.example' }, '同じドメイン'],
+		[{ observedAt: score.observedAt }, '診断より前'],
+		[{ version: '0.9' }, '採点ルールのバージョン'],
+		[{ format: 'dmarc4all-diagnosis' }, '.score.json'],
+		[{ profile: 'no_mail' }, 'メールの利用形態'],
+		[{ unresolved: ['DKIM'] }, /以前の結果.*自動.*未確認.*DKIM/],
+		[{ manual: true, unresolved: ['MTA-STS'] }, '貼り付けたポリシー'],
+		[{ overall: null, unresolved: ['DMARC', 'SPF', 'DKIM'] }, '採点できませんでした']
+	]) {
+		await compare({ ...before, ...patch });
+		await expect(delta).toContainText(message);
+		await expect(delta).not.toContainText('スコアの差');
+	}
 	expect(network).toEqual([]);
 	expect(await page.locator('.score-history').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+	await page.locator('#external-probes').uncheck();
+	await page.locator('#go-deep-btn').click();
+	await expect(page.locator('.score-notice')).toContainText('MTA-STS');
+	await page.locator('.score-history > summary').click();
+	await compare(before);
+	await expect(delta).toContainText(/今回の自動確認.*未確認.*MTA-STS/);
+	await expect(delta).not.toContainText('スコアの差');
 });

@@ -1,15 +1,14 @@
 import { Gunzip, unzipSync } from './vendor/fflate.browser.js?v=23';
-import { assessEnforcementReadiness, readinessEvidenceFromDiagnosis } from './src/authentication-core.js?v=23';
+import { assessEnforcementReadiness, formatReadinessRate, isReadinessApplicable, readinessEvidenceFromDiagnosis } from './src/authentication-core.js?v=24';
 import { downloadJson } from './src/local-export.js?v=23';
 import { registerPwa } from './src/pwa.js?v=23';
-import { RUA_ANALYZER_MESSAGES } from './src/rua-analyzer-i18n.js?v=23';
-import { createToolI18n } from './src/tool-i18n.js?v=23';
+import { RUA_ANALYZER_MESSAGES } from './src/rua-analyzer-i18n.js?v=24';
+import { createToolI18n } from './src/tool-i18n.js?v=24';
 import {
 	MAX_RUA_FILES,
 	MAX_RUA_TOTAL_INPUT_BYTES,
 	assertRuaPolicyDomain,
 	parseRuaInputs,
-	rankRuaFailureContributors,
 	summarizeRuaReports
 } from './src/rua-analysis.js?v=23';
 
@@ -22,8 +21,9 @@ const result = document.getElementById('rua-analysis-result');
 const exportButton = document.getElementById('rua-analysis-export');
 const submitButton = document.getElementById('rua-analysis-submit');
 const t = createToolI18n(RUA_ANALYZER_MESSAGES);
-let latestExport = null;
-let submitting = false;
+let analysis = null;
+let lastError = null;
+let submitting = null;
 let inputVersion = 0;
 
 registerPwa();
@@ -32,10 +32,15 @@ function initializeLocalizedPage() {
 	document.title = t('page.documentTitle');
 	const description = document.querySelector('meta[name="description"]');
 	if (description) description.setAttribute('content', t('page.description'));
-
+	updateFileNames();
+	if (submitting) submitButton.textContent = t('page.analyzing');
+	if (analysis) renderAnalysis();
+	else if (lastError) renderError(lastError);
+	else renderPending();
 }
 
 initializeLocalizedPage();
+t.onLanguageChange(initializeLocalizedPage);
 
 function element(name, text = '', className = '') {
 	const node = document.createElement(name);
@@ -55,7 +60,7 @@ function row(parent, cells, header = false) {
 }
 
 function percentage(part, total) {
-	return total ? `${((part / total) * 100).toFixed(1)}%` : '0.0%';
+	return formatReadinessRate(total ? part / total : 0, 1);
 }
 
 function translatedValue(prefix, value) {
@@ -71,8 +76,8 @@ function translatedFailureReason(reason) {
 	return translatedValue('failure', value);
 }
 
-function failureRows(reports) {
-	return rankRuaFailureContributors(reports).map((item) => ({
+function failureRows(contributors) {
+	return contributors.map((item) => ({
 		value: [item.sourceIp, item.fromDomain, item.reasons.map(translatedFailureReason).join(', ')].filter(Boolean).join(' | '),
 		count: item.count
 	}));
@@ -83,8 +88,21 @@ function translatedRows(items, prefix) {
 }
 
 function invalidateExport() {
-	latestExport = null;
+	analysis = null;
+	lastError = null;
 	if (exportButton) exportButton.disabled = true;
+}
+
+function updateFileNames() {
+	const files = Array.from(filesInput.files);
+	fileName.textContent = files.length ? files.map(file => file.name).join(', ') : t('page.noFiles');
+	diagnosisFileName.textContent = diagnosisInput.files[0]?.name || t('page.noDiagnosis');
+}
+
+function renderPending() {
+	const message = submitting?.version === inputVersion ? 'page.analyzing'
+		: filesInput.files.length ? 'page.pending' : 'page.waiting';
+	result.replaceChildren(element('p', t(message), 'muted'));
 }
 
 function renderTable(title, headings, items) {
@@ -113,15 +131,37 @@ function renderTable(title, headings, items) {
 	return section;
 }
 
-function renderReadiness(diagnosis, summary) {
+function renderReadiness({ diagnosis, data, inventoryConfirmed }) {
 	const section = element('section', '', 'rua-analysis-section');
 	section.append(element('h2', t('readiness.title')));
 	if (!diagnosis) {
 		section.append(element('p', t('readiness.addDiagnosis'), 'muted'));
 		return section;
 	}
+	if (!isReadinessApplicable(diagnosis)) {
+		section.append(element('p', t('readiness.notApplicable'), 'muted'));
+		return section;
+	}
+	const label = element('label', '', 'flex-label');
+	const checkbox = element('input', '', 'w-auto');
+	checkbox.type = 'checkbox';
+	checkbox.id = 'rua-inventory-confirmed';
+	checkbox.autocomplete = 'off';
+	checkbox.checked = inventoryConfirmed;
+	label.append(checkbox, element('span', t('readiness.inventory', { domain: data.domain })));
+	const decision = element('div');
+	section.append(label, decision);
+	checkbox.addEventListener('change', () => {
+		analysis.inventoryConfirmed = checkbox.checked;
+		renderDecision(decision, diagnosis, data.summary, checkbox.checked);
+	});
+	renderDecision(decision, diagnosis, data.summary, inventoryConfirmed);
+	return section;
+}
+
+function renderDecision(section, diagnosis, summary, inventoryConfirmed) {
 	const assessment = assessEnforcementReadiness({
-		...readinessEvidenceFromDiagnosis(diagnosis, summary),
+		...readinessEvidenceFromDiagnosis(diagnosis, summary, { inventoryConfirmed }),
 		sourceLinks: {
 			dmarc: ['diagnosis.observations.dmarc'],
 			spf: ['diagnosis.observations.spf'],
@@ -130,27 +170,34 @@ function renderReadiness(diagnosis, summary) {
 			rua: ['rua.summary']
 		}
 	});
+	const { thresholds, observationDays, totalMessages } = assessment.evidence;
+	section.replaceChildren();
 	appendReadinessRow(section, t('readiness.decision'), translatedValue('decision', assessment.decision));
-	appendReadinessRow(section, t('readiness.window'), `${t('common.days', { count: assessment.evidence.observationDays })}, ${assessment.evidence.totalMessages} ${t('common.messages')}`);
+	appendReadinessRow(section, t('readiness.window'), t('readiness.observed', { days: observationDays, count: totalMessages }));
+	const rate = (label, observed, op, target) =>
+		`${t(label)} ${percentage(observed, totalMessages)} (${op} ${Number((target * 100).toFixed(2))}%)`;
+	const explanations = {
+		RUA_VOLUME_INSUFFICIENT: t('readiness.volume', { count: totalMessages, min: thresholds.minimumMessages }),
+		RUA_WINDOW_INSUFFICIENT: t('readiness.period', { days: observationDays, min: thresholds.minimumObservationDays }),
+		SUBDOMAIN_COVERAGE_UNKNOWN: t('readiness.checkInventory'),
+		RUA_ALIGNMENT_BELOW_TARGET: rate('metrics.aligned', summary.alignedMessages, '≥', thresholds.minimumAlignedRate),
+		RUA_UNALIGNED_RATE_HIGH: rate('metrics.unaligned', summary.unalignedMessages, '≤', 1 - thresholds.minimumAlignedRate),
+		RUA_UNKNOWN_RATE_HIGH: rate('metrics.unknown', summary.unknownMessages, '≤', thresholds.maximumUnknownRate),
+		SPF_ONLY_DEPENDENCY_HIGH: rate('readiness.spfOnly', summary.spfOnlyMessages, '≤', thresholds.maximumSpfOnlyRate)
+	};
 	const actionable = assessment.reasons.filter((reason) => reason.category !== 'warning');
-	if (actionable.length) {
-		section.append(element('h3', t('readiness.blockers')));
+	for (const [title, reasons] of [['readiness.blockers', actionable], ['readiness.warnings', assessment.decisionWarnings]]) {
+		if (!reasons.length) continue;
+		section.append(element('h3', t(title)));
 		const list = element('ul', '', 'list');
-		for (const reason of actionable) {
+		for (const reason of reasons) {
 			const item = element('li');
-			item.append(element('strong', reason.code));
-			item.append(document.createTextNode(`: ${t('readiness.condition')} ${t('common.evidence')}: ${reason.evidence.join(', ')}.`));
+			item.append(element('strong', explanations[reason.code] || t('readiness.condition')));
+			item.append(element('div', `${reason.code} · ${t('common.evidence')} ${reason.evidence.join(', ')}`, 'tiny muted'));
 			list.append(item);
 		}
 		section.append(list);
 	}
-	if (assessment.decisionWarnings.length) {
-		section.append(element('h3', t('readiness.warnings')));
-		const list = element('ul', '', 'list');
-		for (const warning of assessment.decisionWarnings) list.append(element('li', `${warning.code}: ${t('readiness.condition')} ${t('common.evidence')}: ${warning.evidence.join(', ')}.`));
-		section.append(list);
-	}
-	return section;
 }
 
 function appendReadinessRow(parent, label, value) {
@@ -160,18 +207,25 @@ function appendReadinessRow(parent, label, value) {
 	parent.append(line);
 }
 
-function renderAnalysis(reports, diagnosis) {
+function prepareAnalysis(reports, diagnosis) {
 	const summary = summarizeRuaReports(reports);
-	const expectedPolicyDomain = diagnosis && (diagnosis.authentication && diagnosis.authentication.source && diagnosis.authentication.source.domain || diagnosis.domain);
+	const expectedPolicyDomain = diagnosis?.authentication?.source?.domain || diagnosis?.domain;
+	if (diagnosis && !expectedPolicyDomain) throw localizedError('error.invalidDiagnosis');
 	const reportDomains = [...new Set(reports.map((item) => item.report && item.report.policy && item.report.policy.domain).filter(Boolean))];
 	if (expectedPolicyDomain || reportDomains.length) assertRuaPolicyDomain(reports, expectedPolicyDomain || reportDomains[0]);
-	latestExport = {
+	const data = {
 		format: 'dmarc4all-rua-analysis',
 		schemaVersion: '1.0.0',
 		domain: expectedPolicyDomain || reportDomains[0] || '',
 		reports,
 		summary
 	};
+	// Keep the operator's confirmation local to this result and out of the graph export.
+	return { data, diagnosis, inventoryConfirmed: false };
+}
+
+function renderAnalysis() {
+	const { reports, summary } = analysis.data;
 	if (exportButton) exportButton.disabled = false;
 	result.replaceChildren();
 	const metrics = element('section', '', 'rua-analysis-metrics');
@@ -188,9 +242,9 @@ function renderAnalysis(reports, diagnosis) {
 		metrics.append(metric);
 	}
 	result.append(metrics);
-	result.append(renderReadiness(diagnosis, summary));
+	result.append(renderReadiness(analysis));
 	result.append(renderTable(t('tables.topSources'), [t('tables.sourceIp'), t('common.messages')], summary.bySourceIp));
-	result.append(renderTable(t('tables.contributors'), [t('tables.sourceCause'), t('common.messages')], failureRows(reports)));
+	result.append(renderTable(t('tables.contributors'), [t('tables.sourceCause'), t('common.messages')], failureRows(summary.failureContributors)));
 	result.append(renderTable(t('tables.disposition'), [t('tables.dispositionValue'), t('common.messages')], translatedRows(summary.byDisposition, 'value')));
 	result.append(renderTable(t('tables.alignment'), [t('tables.alignmentValue'), t('common.messages')], translatedRows(summary.byAlignment, 'value')));
 	result.append(renderTable(t('tables.reporters'), [t('tables.reporter'), t('common.messages')], summary.byReporter));
@@ -213,6 +267,7 @@ function errorMessageKey(error) {
 
 function renderError(error) {
 	invalidateExport();
+	lastError = error;
 	result.replaceChildren();
 	const panel = element('section', '', 'rua-analysis-error');
 	panel.append(element('h2', t('error.title')));
@@ -247,21 +302,12 @@ async function selectedDiagnosis() {
 	return diagnosis;
 }
 
-if (filesInput) {
-	filesInput.addEventListener('change', () => {
+for (const input of [filesInput, diagnosisInput]) {
+	input.addEventListener('change', () => {
 		inputVersion += 1;
 		invalidateExport();
-		const files = [...(filesInput.files || [])];
-		fileName.textContent = files.length ? files.map((file) => file.name).join(', ') : t('page.noFiles');
-	});
-}
-
-if (diagnosisInput) {
-	diagnosisInput.addEventListener('change', () => {
-		inputVersion += 1;
-		invalidateExport();
-		const [file] = diagnosisInput.files || [];
-		diagnosisFileName.textContent = file ? file.name : t('page.noDiagnosis');
+		updateFileNames();
+		renderPending();
 	});
 }
 
@@ -271,7 +317,8 @@ if (form) {
 		if (submitting) return;
 		const submittedVersion = inputVersion;
 		invalidateExport();
-		submitting = true;
+		submitting = { version: submittedVersion };
+		renderPending();
 		form.setAttribute('aria-busy', 'true');
 		result.setAttribute('aria-busy', 'true');
 		if (submitButton) {
@@ -281,18 +328,19 @@ if (form) {
 		try {
 			if (!globalThis.fxp || !globalThis.fxp.XMLParser || !globalThis.fxp.XMLValidator) throw localizedError('error.parser');
 			const [inputs, diagnosis] = await Promise.all([selectedInputs(), selectedDiagnosis()]);
+			if (submittedVersion !== inputVersion) return;
 			const reports = parseRuaInputs(inputs, {
 				XMLParser: globalThis.fxp.XMLParser,
 				XMLValidator: globalThis.fxp.XMLValidator,
 				Gunzip,
 				unzipSync
 			});
-			if (submittedVersion !== inputVersion) return;
-			renderAnalysis(reports, diagnosis);
+			analysis = prepareAnalysis(reports, diagnosis);
+			renderAnalysis();
 		} catch (error) {
 			if (submittedVersion === inputVersion) renderError(error);
 		} finally {
-			submitting = false;
+			submitting = null;
 			form.removeAttribute('aria-busy');
 			result.removeAttribute('aria-busy');
 			if (submitButton) {
@@ -305,7 +353,7 @@ if (form) {
 
 if (exportButton) {
 	exportButton.addEventListener('click', () => {
-		if (!latestExport) return;
-		downloadJson(`dmarc4all-rua-${latestExport.domain || 'reports'}.json`, latestExport);
+		if (!analysis) return;
+		downloadJson(`dmarc4all-rua-${analysis.data.domain || 'reports'}.json`, analysis.data);
 	});
 }

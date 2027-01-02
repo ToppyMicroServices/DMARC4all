@@ -17,7 +17,7 @@
 import {
 	analyzeDomain,
 	assessEnforcementReadiness as assessCoreEnforcementReadiness
-} from './authentication-core.js?v=23';
+} from './authentication-core.js?v=24';
 import { classifyMailProfile, spfHasAllQualifier } from './diagnostics.js?v=23';
 import { sanitizePublicHttpsUrl } from './safe-html.js?v=23';
 
