@@ -635,6 +635,7 @@ textarea::placeholder {
 
 .rua-analysis-input,
 .rua-analysis-result {
+  overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-top-color: var(--accent);
   background: var(--surface-strong);
@@ -644,6 +645,17 @@ textarea::placeholder {
 
 .rua-analysis-result {
   min-height: 420px;
+}
+
+.rua-analysis-section .flex-label {
+  font-family: var(--sans);
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+.rua-analysis-section .flex-label input {
+  flex-shrink: 0;
+  margin-top: 4px;
 }
 
 .rua-analysis-metrics {

@@ -267,7 +267,16 @@ The SPF lookup-limit annotation is an early warning based on DNS-querying terms 
 
 ### Readiness decisions
 
-The readiness model returns `READY`, `CONDITIONALLY_READY`, `NOT_READY`, or `INSUFFICIENT_EVIDENCE`, with evidence references for each reason. Its default gates—100 observed messages, seven covered report days (gaps are not counted), 98% aligned traffic, at most 5% unknown traffic, and at most 20% SPF-only aligned traffic—are configurable product heuristics, not RFC requirements. `READY` additionally requires an explicit inventory of sending subdomains; a small DNS scan or the traffic present in RUA reports is not treated as exhaustive coverage. Review the retained evidence and organizational risk before changing a DMARC policy.
+The readiness model returns `READY`, `CONDITIONALLY_READY`, `NOT_READY`, or `INSUFFICIENT_EVIDENCE`, with evidence references for each reason. The default product thresholds are 100 messages, seven covered UTC calendar days, 98% confirmed alignment across all messages, at most 5% unknown traffic and at most 20% SPF-only aligned traffic. Covered days include the start and end dates of each report. Overlaps count once and gaps are excluded.
+
+Known misalignment above 2% blocks readiness. If unknown results leave confirmed alignment below 98% without exceeding that blocker, the assessment adds `RUA_ALIGNMENT_BELOW_TARGET`. For example, 96 aligned and four unknown messages out of 100 cannot qualify for `READY`.
+
+For `READY`, first review the complete inventory of sending subdomains for the policy domain, including confirmation if there are none. A DNS scan or RUA sample alone cannot establish coverage.
+
+- In the RUA Analyzer, load the reports and a matching diagnosis JSON, run the analysis, then confirm the inventory in the readiness section. Changing the inputs clears the previous result. Each new analysis starts unconfirmed. Switching languages keeps the current files and assessment in memory.
+- In the CLI, add `--inventory-confirmed` to the `readiness` command for that run only. Omit it if coverage is uncertain. The flag does not override any other gate.
+
+These thresholds guide human review. Confirm the evidence and organizational risk before changing a DMARC policy.
 
 ### Authentication graph
 

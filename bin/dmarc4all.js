@@ -6,7 +6,7 @@ import process from 'node:process';
 import { Gunzip, unzipSync } from 'fflate';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
-import { analyzeDomain, assessEnforcementReadiness, buildDmarcTreeWalk, readinessEvidenceFromDiagnosis } from '../src/authentication-core.js';
+import { analyzeDomain, assessEnforcementReadiness, buildDmarcTreeWalk, isReadinessApplicable, readinessEvidenceFromDiagnosis } from '../src/authentication-core.js';
 import { buildAutomationSnapshot, diffAutomationSnapshots, normalizeMxRecord } from '../src/automation.js';
 import { CLI_OUTPUT_SCHEMA_URL, CLI_OUTPUT_SCHEMA_VERSION, validateCliOutput } from '../src/cli-contract.js';
 import { MAX_MESSAGE_INPUT_BYTES, analyzeMessageInput } from '../src/message-analysis.js';
@@ -20,7 +20,7 @@ Usage:
   dmarc4all check <domain> [--selector name] [--json]
   dmarc4all header <file|-> [--json]
   dmarc4all rua <file...> [--json]
-  dmarc4all readiness --diagnosis <file> <rua-file...> [--json]
+  dmarc4all readiness --diagnosis <file> <rua-file...> [--inventory-confirmed] [--json]
   dmarc4all snapshot <domain> [--selector name] [--output file] [--json]
   dmarc4all diff <before.json> <after.json> [--json]
 
@@ -30,6 +30,10 @@ Options:
   --fail-on <level>  Exit 2 for findings at low, med, or high severity
   --output <file>    Write the JSON result to a file
   --json             Print JSON instead of the compact human summary
+  --inventory-confirmed
+                     Confirm you reviewed the complete list of sending
+                     subdomains for this policy, even if the list is empty.
+                     Applies to this readiness run only.
 `;
 
 function parseArguments(argv) {
@@ -42,7 +46,10 @@ function parseArguments(argv) {
 			continue;
 		}
 		const [rawName, inlineValue] = token.slice(2).split('=', 2);
-		if (['json', 'help', 'no-http'].includes(rawName)) {
+		if (rawName === 'inventory-confirmed' && inlineValue !== undefined) {
+			throw new TypeError('--inventory-confirmed takes no value. Omit the flag if the inventory is unconfirmed.');
+		}
+		if (['json', 'help', 'no-http', 'inventory-confirmed'].includes(rawName)) {
 			options[rawName] = true;
 			continue;
 		}
@@ -214,6 +221,7 @@ function mergedFindings(...groups) {
 
 function validateOptions(command, positional, options) {
 	const supported = new Set(['resolver', 'selector', 'fail-on', 'output', 'json', 'help', 'no-http', 'diagnosis']);
+	if (command === 'readiness') supported.add('inventory-confirmed');
 	for (const name of Object.keys(options)) if (!supported.has(name)) throw new TypeError(`Unknown option: --${name}`);
 	if (options['fail-on'] !== undefined && !['low', 'med', 'high'].includes(options['fail-on'])) {
 		throw new TypeError('--fail-on must be low, med, or high');
@@ -289,6 +297,9 @@ async function main() {
 	} else if (command === 'readiness') {
 		if (!options.diagnosis) throw new TypeError('readiness requires --diagnosis <file>');
 		const diagnosis = await readJson(options.diagnosis);
+		if (options['inventory-confirmed'] && !isReadinessApplicable(diagnosis)) {
+			throw new TypeError('--inventory-confirmed cannot be used when enforcement readiness is not applicable');
+		}
 		if (!positional.length) throw new TypeError('readiness requires at least one RUA report file');
 		const inputs = await readRuaInputs(positional);
 		const reports = parseRuaInputs(inputs, { XMLParser, XMLValidator, Gunzip, unzipSync });
@@ -297,7 +308,7 @@ async function main() {
 		assertRuaPolicyDomain(reports, expectedPolicyDomain);
 		result = {
 			assessment: assessEnforcementReadiness({
-				...readinessEvidenceFromDiagnosis(diagnosis, summary),
+				...readinessEvidenceFromDiagnosis(diagnosis, summary, { inventoryConfirmed: options['inventory-confirmed'] }),
 				sourceLinks: { dmarc: ['diagnosis.observations.dmarc'], spf: ['diagnosis.observations.spf'], dkim: ['diagnosis.observations.dkim'], rua: ['rua.summary'] }
 			}),
 			summary

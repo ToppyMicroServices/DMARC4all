@@ -54,7 +54,7 @@ import {
 	spfHasAllQualifier,
 	spfIsIpOnly
 } from './diagnostics.js?v=23';
-import { analyzeDomain, buildDmarcTreeWalk } from './authentication-core.js?v=23';
+import { analyzeDomain, buildDmarcTreeWalk } from './authentication-core.js?v=24';
 import { esc, sanitizePublicHttpsUrl } from './safe-html.js?v=23';
 
 export function createDiagnosisRunner(deps) {

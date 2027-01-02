@@ -224,7 +224,7 @@ test('manifest provides installable PNG icons and the service worker precaches t
 		assert.equal(png.readUInt32BE(20), expectedSize);
 	}
 
-	assert.match(serviceWorker, /const CACHE_VERSION = 'v43';/);
+	assert.match(serviceWorker, /const CACHE_VERSION = 'v44';/);
 });
 
 test('release assets bypass an older shell cache before diagnostics are enabled', async () => {
@@ -236,17 +236,17 @@ test('release assets bypass an older shell cache before diagnostics are enabled'
 
 	assert.match(index, /href="manifest\.webmanifest\?v=4"/);
 	assert.match(index, /href="styles\.css\?v=24"/);
-	assert.match(index, /src="app\.js\?v=25"/);
+	assert.match(index, /src="app\.js\?v=26"/);
 	assert.match(index, /id="external-probes"[^>]*disabled/);
 	assert.match(index, /id="go-deep-btn"[^>]*disabled/);
-	assert.match(enterprise, /src="app\.js\?v=25"/);
+	assert.match(enterprise, /src="app\.js\?v=26"/);
 	assert.match(enterprise, /id="go-deep-btn"[^>]*disabled/);
 	assert.doesNotMatch(index, /src="i18n\/[^"?]+\.js"/);
 	assert.match(app, /from '\.\/src\/pwa\.js\?v=23'/);
-	assert.match(app, /import '\.\/src\/core\.js\?v=25'/);
+	assert.match(app, /import '\.\/src\/core\.js\?v=26'/);
 	assert.match(core, /externalProbes\.disabled = false/);
 	assert.match(core, /goDeepBtn\.disabled = diagnosisInProgress/);
-	assert.match(serviceWorker, /'\/app\.js\?v=25'/);
+	assert.match(serviceWorker, /'\/app\.js\?v=26'/);
 	assert.match(serviceWorker, /'\/styles\.css\?v=24'/);
 });
 
@@ -283,7 +283,9 @@ test('all versioned page assets and module imports match the release cache gener
 	}
 
 	const moduleVersions = new Map([
-		['core.js', 25], ['diagnose.js', 24], ['render.js', 25], ['score-labels.js', 24],
+		['core.js', 26], ['diagnose.js', 25], ['render.js', 26], ['score-labels.js', 25],
+		['score-history.js', 24], ['portable-report.js', 24], ['authentication-core.js', 24],
+		['message-analysis.js', 24], ['tool-i18n.js', 24], ['header-analyzer-i18n.js', 24], ['rua-analyzer-i18n.js', 24],
 		['result-rows.js', 26], ['result-copy.js', 26]
 	]);
 	const moduleFiles = [

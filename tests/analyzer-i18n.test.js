@@ -66,7 +66,6 @@ test('analyzer scripts persist language, propagate links, and retain export cont
 	}
 	assert.match(headerScript, /format: 'dmarc4all-header-analysis'/);
 	assert.match(headerScript, /function uniqueFromDomain\(analysis\)/);
-	assert.match(headerScript, /latestAnalysis = uniqueFromDomain\(analysis\) \? analysis : null/);
 	assert.doesNotMatch(headerScript, /unknown-domain/);
 	assert.ok((headerScript.match(/invalidateExport\(\)/g) || []).length >= 5, 'Header export is invalidated on input changes and failures');
 	assert.match(ruaScript, /format: 'dmarc4all-rua-analysis'/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeOverallScore } from '../src/diagnostics.js';
-import { compareScores, readEarlierScore, scoreSnapshot } from '../src/score-history.js';
+import { compareScores, readEarlierScore, scoreSnapshot, ScoreFileError } from '../src/score-history.js';
 import { scoreLabels } from '../src/score-labels.js';
 import { SUPPORTED_LANGS } from '../src/language.js';
 
@@ -64,6 +64,25 @@ test('SC-05 reject incompatible observations and invalid totals before displayin
 	}
 	await assert.rejects(readEarlierScore({ size: 65537, text: () => assert.fail('oversized file read') }, now), RangeError);
 	await assert.rejects(readEarlierScore(new Blob(['{']), now), SyntaxError);
+});
+
+test('SC-05 identify incompatible files and incomplete evidence without returning a numeric change', async () => {
+	const before = observe(earlier);
+	const now = observe(later);
+	const read = fields => readEarlierScore(new Blob([JSON.stringify({ ...before, ...fields })]), now);
+	for (const [fields, reason] of [
+		[{ version: '2.0.0' }, 'wrongVersion'],
+		[{ domain: 'elsewhere.example' }, 'wrongDomain'],
+		[{ observedAt: later }, 'notEarlier']
+	]) {
+		await assert.rejects(read(fields), error => error instanceof ScoreFileError && error.reason === reason);
+	}
+	const result = await read({ manual: true, unresolved: ['MTA-STS', 'DKIM'] });
+	assert.equal(result.delta, null);
+	assert.deepEqual(result.changes, []);
+	assert.deepEqual(result.earlier, {
+		manual: true, unresolved: ['MTA-STS', 'DKIM'], profile: before.profile, overall: before.overall
+	});
 });
 
 test('SC-02/04 repeated evidence and recovery do not accumulate deductions', () => {

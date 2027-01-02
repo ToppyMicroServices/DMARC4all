@@ -295,6 +295,17 @@ function boundedRate(value) {
 	return Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : null;
 }
 
+// A rounded percentage should not imply an exact threshold was reached.
+export function formatReadinessRate(rate, digits = 2) {
+	const percent = rate * 100;
+	const rounded = percent.toFixed(digits);
+	const whole = Math.round(percent);
+	if (Number(rounded) !== whole || rate === whole / 100) return `${rounded}%`;
+	const precise = Number(percent.toFixed(4));
+	if (precise !== whole) return `${precise}%`;
+	return `${rate < whole / 100 ? '<' : '>'}${whole}%`;
+}
+
 function readinessReason(code, category, evidence, detail) {
 	return {
 		code,
@@ -304,7 +315,11 @@ function readinessReason(code, category, evidence, detail) {
 	};
 }
 
-export function readinessEvidenceFromDiagnosis(diagnosis = {}, ruaSummary = null) {
+export function isReadinessApplicable(diagnosis) {
+	return diagnosis?.summary?.enforcementReadinessApplicable !== false && diagnosis?.summary?.mailProfile !== 'no_mail';
+}
+
+export function readinessEvidenceFromDiagnosis(diagnosis = {}, ruaSummary = null, { inventoryConfirmed = false } = {}) {
 	const observations = diagnosis && diagnosis.observations || {};
 	const dmarcRecord = String(observations.dmarc && observations.dmarc.record || '');
 	const tags = parseDmarcTags(dmarcRecord);
@@ -331,7 +346,8 @@ export function readinessEvidenceFromDiagnosis(diagnosis = {}, ruaSummary = null
 		indirectMailFlowObserved: Array.isArray(summary && summary.failureContributors)
 			? summary.failureContributors.some((item) => Array.isArray(item.reasons) && item.reasons.some((reason) => String(reason).startsWith('override:')))
 			: false,
-		subdomainCoverage: 'unknown',
+		// Only the operator can confirm coverage for this run. DNS and RUA data may be incomplete.
+		subdomainCoverage: inventoryConfirmed === true && isReadinessApplicable(diagnosis) ? 'explicit' : 'unknown',
 		nonexistentDomainPolicy: fallbackNonexistentPolicy
 	};
 }
@@ -417,15 +433,19 @@ export function assessEnforcementReadiness({
 	if (!summary || observationDays < normalizedThresholds.minimumObservationDays) {
 		add(insufficient, 'RUA_WINDOW_INSUFFICIENT', 'insufficient', 'rua', 'rua.timeRange', `Observed ${observationDays} days; the configured product gate is ${normalizedThresholds.minimumObservationDays}.`);
 	}
-	if (unalignedRate !== null && unalignedRate > 1 - normalizedThresholds.minimumAlignedRate) {
-		add(decisionBlockers, 'RUA_UNALIGNED_RATE_HIGH', 'blocker', 'rua', 'rua.alignment', `Known unaligned rate is ${(unalignedRate * 100).toFixed(2)}%.`);
+	// Compare both bounds with the same target, avoiding rounding in 1 - minimumAlignedRate.
+	// Missing evidence can prevent confirmation without proving a failure.
+	if (totalMessages && (totalMessages - unalignedMessages) / totalMessages < normalizedThresholds.minimumAlignedRate) {
+		add(decisionBlockers, 'RUA_UNALIGNED_RATE_HIGH', 'blocker', 'rua', 'rua.alignment', `Known unaligned rate is ${formatReadinessRate(unalignedRate)}.`);
+	} else if (alignedRate !== null && alignedRate < normalizedThresholds.minimumAlignedRate) {
+		add(decisionWarnings, 'RUA_ALIGNMENT_BELOW_TARGET', 'warning', 'rua', 'rua.alignment', `Confirmed alignment is ${formatReadinessRate(alignedRate)} of all messages. The target is ${formatReadinessRate(normalizedThresholds.minimumAlignedRate)}.`);
 	}
 	if (senderFailureCount > 0) add(decisionBlockers, 'KNOWN_SENDER_FAILURES', 'blocker', 'senders', 'rua.failureContributors', 'Known sending sources still contribute both SPF and DKIM alignment failures.');
 	if (!hasAggregateReporting) add(decisionWarnings, 'AGGREGATE_REPORTING_MISSING', 'warning', 'dmarc', 'dns.dmarc', 'Ongoing aggregate-report visibility is not configured in the observed record.');
 	if (!spfUsable) add(decisionWarnings, 'SPF_PATH_UNCONFIRMED', 'warning', 'spf', 'dns.spf', 'A usable SPF path was not confirmed.');
 	if (!dkimConfirmed) add(decisionWarnings, 'DKIM_PATH_UNCONFIRMED', 'warning', 'dkim', 'dns.dkim', 'A DKIM selector was not independently confirmed by this evidence set.');
-	if (unknownRate !== null && unknownRate > normalizedThresholds.maximumUnknownRate) add(decisionWarnings, 'RUA_UNKNOWN_RATE_HIGH', 'warning', 'rua', 'rua.alignment', `Unknown alignment rate is ${(unknownRate * 100).toFixed(2)}%.`);
-	if (spfOnlyRate !== null && spfOnlyRate > normalizedThresholds.maximumSpfOnlyRate) add(decisionWarnings, 'SPF_ONLY_DEPENDENCY_HIGH', 'warning', 'rua', 'rua.authenticationPaths', `SPF-only aligned traffic is ${(spfOnlyRate * 100).toFixed(2)}%.`);
+	if (unknownRate !== null && unknownRate > normalizedThresholds.maximumUnknownRate) add(decisionWarnings, 'RUA_UNKNOWN_RATE_HIGH', 'warning', 'rua', 'rua.alignment', `Unknown alignment rate is ${formatReadinessRate(unknownRate)}.`);
+	if (spfOnlyRate !== null && spfOnlyRate > normalizedThresholds.maximumSpfOnlyRate) add(decisionWarnings, 'SPF_ONLY_DEPENDENCY_HIGH', 'warning', 'rua', 'rua.authenticationPaths', `SPF-only aligned traffic is ${formatReadinessRate(spfOnlyRate)}.`);
 	if (indirectMailFlowObserved) add(decisionWarnings, 'INDIRECT_MAIL_FLOW_OBSERVED', 'warning', 'rua', 'rua.failureContributors', 'Forwarding or mailing-list evidence needs review before tightening policy.');
 	if (subdomainCoverage !== 'explicit') add(decisionWarnings, 'SUBDOMAIN_COVERAGE_UNKNOWN', 'warning', 'subdomains', 'dns.subdomains', 'An explicit inventory of sending subdomains was not supplied; DNS scans and observed RUA traffic are not exhaustive coverage.');
 	if (nonexistentDomainPolicy === 'unknown') add(decisionWarnings, 'NONEXISTENT_DOMAIN_POLICY_UNKNOWN', 'warning', 'dmarc', 'dns.dmarc', 'Nonexistent-domain handling was not supplied.');
